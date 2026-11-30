@@ -264,8 +264,16 @@ export default function NuevoServicioModal({
       });
 
       if (!response.ok) {
+        // 400: { errors: { campo: [mensajes] } } | 500: { mensaje, error }
+        const errorData = await response.json().catch(() => null);
+        const detalle = errorData?.errors
+          ? Object.entries(errorData.errors)
+              .map(([campo, msgs]) => `${campo}: ${[msgs].flat().join(', ')}`)
+              .join(' | ')
+          : errorData?.error || errorData?.mensaje || errorData?.title;
+
         throw new Error(
-          `Error en la solicitud: ${response.status} - ${response.statusText}`,
+          detalle || `Error ${response.status} - ${response.statusText}`,
         );
       }
       const data = await response.json();
@@ -275,7 +283,11 @@ export default function NuevoServicioModal({
       onServicioAgregado();
       return data;
     } catch (error) {
-      toast.error('Error al enviar los datos');
+      console.error('Error al guardar el servicio:', error);
+      toast.error('Error al enviar los datos', {
+        description: error instanceof Error ? error.message : undefined,
+        duration: 8000,
+      });
       return null;
     } finally {
       setLoading(false);
@@ -283,7 +295,8 @@ export default function NuevoServicioModal({
   }
 
   const datosServicio = {
-    conductor: { codigo: codConductor },
+    // El backend espera el código como string; null si no se asignó conductor
+    conductor: { codigo: codConductor ? String(codConductor) : null },
     empresa: clienteSeleccionado,
     fecha: parseFecha(horaDestino),
     fecpreplan: parseFecha(horaProgramada),
