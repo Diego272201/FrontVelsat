@@ -97,6 +97,19 @@ export function ordenarServicios<T extends { estado: EstadoServicio; horaSalida:
   );
 }
 
+/** Ordena por código de ruta (1, 2, … 10) y, dentro de cada ruta, por hora de salida. */
+export function ordenarServiciosPorRuta<T extends { rutaId: number; rutaCodigo: string; horaSalida: string }>(
+  lista: T[],
+): T[] {
+  return [...lista].sort(
+    (a, b) =>
+      a.rutaCodigo.localeCompare(b.rutaCodigo, undefined, { numeric: true }) ||
+      // Dos rutas con el mismo código no deben intercalar sus servicios.
+      a.rutaId - b.rutaId ||
+      a.horaSalida.localeCompare(b.horaSalida),
+  );
+}
+
 /** Servicio que da las horas de una ruta: el en curso, o el próximo programado, o el primero del día. */
 export function servicioReferencia<T extends { estado: EstadoServicio; horaSalida: string }>(
   lista: T[],
