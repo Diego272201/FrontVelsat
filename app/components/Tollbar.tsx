@@ -614,7 +614,10 @@ const Tollbar: React.FC = () => {
   );
   const isMovilbus = useMemo(() => username === 'movilbus', [username]);
   const isTransvios = useMemo(() => username === 'transvios', [username]);
-  const isView = useMemo(() => VIEWERS.includes(username), [username]);
+  const isView = useMemo(
+    () => VIEWERS.some((v) => v.toLowerCase() === (username ?? '').toLowerCase()),
+    [username],
+  );
 
   useEffect(() => {
     const storedUsername = localStorage.getItem('currentUser');
