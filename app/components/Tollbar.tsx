@@ -1328,21 +1328,6 @@ const Tollbar: React.FC = () => {
                 () => toggleMenu('reportes'),
               )}
 
-              {showGeofences && (
-                <li className="group relative">
-                  <Link
-                    href="/trackvelnew/geocercas"
-                    title="Geocercas"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex h-[36px] items-center bg-black/10 px-1.5 text-[12.3px] font-medium text-white transition-all duration-200 hover:bg-[#ebf2fa] hover:text-slate-900 hover:shadow-md"
-                  >
-                    <span>Geocercas</span>
-                  </Link>
-                </li>
-              )}
-
-
               <div className="ml-auto flex items-center">
                 {showGeofences && (
                   <>
