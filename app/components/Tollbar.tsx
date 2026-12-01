@@ -607,7 +607,7 @@ const Tollbar: React.FC = () => {
     'talma',
     'aloremisse',
   ];
-  const VIEWERS = ['mitsubishi', 'b4t125', 'grupohy', 'INTERPROVINCIALMOVIL', 'movilbusmanto'];
+  const VIEWERS = ['mitsubishi', 'b4t125', 'grupohy', 'INTERPROVINCIALMOVIL', 'movilbusmanto', 'huaron'];
   const isTalmav = useMemo(
     () => TALMAV_LIKE_USERS.includes(username),
     [username],
