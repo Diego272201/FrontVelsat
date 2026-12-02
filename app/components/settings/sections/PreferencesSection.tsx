@@ -30,7 +30,7 @@ export default function PreferencesSection({ value, onSave }: Props) {
     {
       key: 'followSelectedUnit',
       title: 'Seguir unidad seleccionada (cámara fija)',
-      desc: 'Centra el mapa en la unidad al moverse y muestra su vista de calle abajo a la derecha',
+      desc: 'Al seleccionar una unidad, el mapa la sigue y se abre su vista de calle',
     },
   ];
 

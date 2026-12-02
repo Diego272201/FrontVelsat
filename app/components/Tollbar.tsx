@@ -44,6 +44,7 @@ import {
   FileText,
   Settings,
   Route,
+  Gauge,
 } from 'lucide-react';
 import AppModalDetalleServicios from '../trackvelnew/detalleservicios/ModalGeneralDetalle';
 import AppModalDuracionServicios from '../trackvelnew/duracionservicios/ModalDuracionServicios';
@@ -349,6 +350,13 @@ const MENU_CONFIG: Record<string, MenuConfig> = {
     title: 'Geocercas',
     icon: RiGpsFill,
     href: '/trackvelnew/geocercas',
+    target: '_blank',
+  },
+  TELEMETRIA: {
+    id: 'telemetria',
+    title: 'Telemetría',
+    icon: IoSpeedometer,
+    href: '/trackvelnew/telemetria',
     target: '_blank',
   },
 };
@@ -923,6 +931,8 @@ const Tollbar: React.FC = () => {
         return MapPin;
       case 'operaciones':
         return Settings;
+      case 'telemetria':
+        return Gauge;
       default:
         return FallbackIcon;
     }
@@ -1251,6 +1261,9 @@ const Tollbar: React.FC = () => {
                   </Link>
                 </li>
               )}
+
+              {/* Telemetría: oculto hasta que se habilite para los clientes */}
+              {/* {renderDropdownMenu(MENU_CONFIG.TELEMETRIA, false, () => {})} */}
 
               {/* ← NUEVO: Rastreo Móvil para movilbus */}
               {renderDropdownMenu(
@@ -1722,6 +1735,9 @@ const Tollbar: React.FC = () => {
                 </div>
               </Link>
             )}
+
+            {/* Telemetría: oculto hasta que se habilite para los clientes */}
+            {/* {renderSidebarMenu(MENU_CONFIG.TELEMETRIA, false, () => {})} */}
 
             {/* ← NUEVO: Rastreo Móvil para movilbus */}
             {renderSidebarMenu(MENU_CONFIG.RASTREO_MOVILBUS, false, () => {})}

@@ -29,6 +29,7 @@ import {
 import { useUsername } from '@/hooks/useUsername';
 import { Spinner } from '@nextui-org/react';
 import { Toaster, toast } from 'sonner';
+import { velsatToast } from '@/app/components/settings/velsatToast';
 import ExcelJS from 'exceljs';
 import Image from 'next/image';
 
@@ -292,7 +293,7 @@ export default function Page() {
       await fetchConductores();
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Error desconocido';
-      alert('Error al eliminar el conductor: ' + errorMessage);
+      velsatToast.error('Error al eliminar el conductor', { description: errorMessage });
     } finally {
       setEliminandoLoading(null);
     }

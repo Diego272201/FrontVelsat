@@ -370,6 +370,17 @@ label[id^='label'] {
   white-space: nowrap;
 }
 
+.sb2-tel {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sb2-tel > span {
+  display: inline-flex;
+}
+
 .sb2-speed {
   flex-shrink: 0;
   color: #64748b;

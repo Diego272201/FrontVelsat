@@ -20,6 +20,8 @@ interface SidebarProps {
   ) => void;
   onFilteredIdsChange?: (ids: string[] | null) => void;
   sharedDeviceList?: UnidadData[];
+  /** Muestra los íconos de ignición y combustible (solo el mapa principal de /trackvelnew) */
+  mostrarTelemetria?: boolean;
 }
 
 interface UnidadData {
@@ -27,6 +29,52 @@ interface UnidadData {
   lastValidSpeed: number;
   lastValidLatitude: number;
   lastValidLongitude: number;
+  // Solo si la API trae el dato; sin dato no se muestra el ícono
+  ignicion?: boolean;
+  combustiblePct?: number;
+}
+
+function colorCombustible(pct: number): string {
+  if (pct < 15) return '#dc2626';
+  if (pct < 30) return '#f59e0b';
+  return '#16a34a';
+}
+
+/** Ícono de motor sólido: verde = ignición encendida, gris = apagada */
+function IconoMotor({ encendida }: { encendida: boolean }) {
+  const color = encendida ? '#16a34a' : '#6b7280';
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+      <path
+        fill={color}
+        d="M7 4v2h3v2H7L5 10v3H3v-3H1v8h2v-3h2v3h3l2 2h8v-4h2v3h3V9h-3v3h-2V8h-6V6h3V4H7z"
+      />
+      <path d="M9.5 12.5h6M9.5 15.5h6" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" opacity="0.9" />
+    </svg>
+  );
+}
+
+/** Ícono de combustible: surtidor sólido que se "llena" de abajo hacia arriba según el % */
+function IconoCombustible({ pct }: { pct: number }) {
+  const id = React.useId().replace(/:/g, '');
+  const p = Math.max(0, Math.min(100, pct));
+  const color = colorCombustible(p);
+  // El cuerpo del surtidor va de y=3 a y=21
+  const yNivel = 21 - 18 * (p / 100);
+  const surtidor =
+    'M18 10a1 1 0 0 1-1-1 1 1 0 0 1 1-1 1 1 0 0 1 1 1 1 1 0 0 1-1 1m-6 0H6V5h6m7.77 2.23.01-.01-3.72-3.72L15 4.56l2.11 2.11c-.94.36-1.61 1.26-1.61 2.33a2.5 2.5 0 0 0 2.5 2.5c.36 0 .69-.08 1-.21v7.21a1 1 0 0 1-1 1 1 1 0 0 1-1-1V14a2 2 0 0 0-2-2h-1V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v16h10v-7.5h1.5v5a2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0 2.5-2.5V9c0-.69-.28-1.32-.73-1.77z';
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden>
+      <defs>
+        <clipPath id={`nivel-${id}`}>
+          <rect x="0" y={yNivel} width="24" height={24 - yNivel} />
+        </clipPath>
+      </defs>
+      {/* Parte vacía en el mismo color pero claro: así el rojo/ámbar se nota aunque quede poco */}
+      <path d={surtidor} fill={color} fillOpacity={0.28} />
+      <path d={surtidor} fill={color} clipPath={`url(#nivel-${id})`} />
+    </svg>
+  );
 }
 
 function getColorBySpeed(speed: number): string {
@@ -36,7 +84,7 @@ function getColorBySpeed(speed: number): string {
   return '#0066FF';
 }
 
-export default function Sidebar({ centerMap, centerUnit, onFilteredIdsChange, sharedDeviceList }: SidebarProps) {
+export default function Sidebar({ centerMap, centerUnit, onFilteredIdsChange, sharedDeviceList, mostrarTelemetria = false }: SidebarProps) {
   const { data: session } = useSession();
   const [unidades, setUnidades] = useState<UnidadData[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -417,6 +465,20 @@ const filteredUnidades = useMemo(() => {
                       );
                     })()}
                     <span className="sb2-plate">{codigo}</span>
+                    {mostrarTelemetria && (unidad.ignicion !== undefined || unidad.combustiblePct !== undefined) && (
+                    <span className="sb2-tel">
+                      {unidad.ignicion !== undefined && (
+                        <span title={unidad.ignicion ? 'Ignición encendida' : 'Ignición apagada'}>
+                          <IconoMotor encendida={unidad.ignicion} />
+                        </span>
+                      )}
+                      {unidad.combustiblePct !== undefined && (
+                        <span title={`Combustible ${Math.round(unidad.combustiblePct)} %`}>
+                          <IconoCombustible pct={unidad.combustiblePct} />
+                        </span>
+                      )}
+                    </span>
+                    )}
                     <span className={`sb2-speed ${speed >= 1 ? 'sb2-speed-moving' : ''}`}>
                       {speed}km/h
                     </span>

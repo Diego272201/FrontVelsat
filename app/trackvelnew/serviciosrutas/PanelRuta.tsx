@@ -1,10 +1,54 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bus, Check, Flag, Phone, User, X } from 'lucide-react';
-import { Paradero, RutaVista, Servicio } from './types';
+import { EstadoParadero, Paradero, RutaVista, SeguimientoParadero, Servicio } from './types';
 import { AccionesServicio, AccionesServicioProps, BarraAvance, EstadoChip } from './PanelServicios';
+import { useServiciosRutasApi } from './api';
 import { formatoDuracion, formatoKm, ordenarServicios, sumarMinutos, textoSobre } from './utils';
+
+/** "2026-12-02T06:40:37" -> "06:40". */
+const horaCorta = (valor: string | null | undefined): string => {
+  const m = /(\d{2}):(\d{2})/.exec(valor ?? '');
+  return m ? `${m[1]}:${m[2]}` : '';
+};
+
+const COLOR_LLEGADA: Partial<Record<EstadoParadero, string>> = {
+  A_TIEMPO: 'text-emerald-600',
+  ADELANTADO: 'text-sky-600',
+  RETRASADO: 'text-amber-600',
+};
+
+/**
+ * Seguimiento real por paradero del servicio mostrado (GET servicios/{id}). Se vuelve a pedir cuando
+ * cambia el avance o el estado del servicio (el listado se refresca cada 15 s y con cada aviso).
+ */
+function useSeguimiento(servicio: Servicio | null) {
+  const api = useServiciosRutasApi();
+  const [datos, setDatos] = useState<{ servicioId: number; lista: SeguimientoParadero[] } | null>(null);
+  const id = servicio?.id ?? null;
+  const avance = servicio ? `${servicio.paraderosCompletados}|${servicio.estado}|${servicio.horaSalida}` : '';
+
+  useEffect(() => {
+    if (id === null || !api.listo) return;
+    let cancelado = false;
+    api
+      .getSeguimiento(id)
+      .then((lista) => {
+        if (!cancelado) setDatos({ servicioId: id, lista });
+      })
+      .catch(() => {
+        // Sin detalle no se marca ningún paradero (mejor que marcar uno equivocado).
+        if (!cancelado) setDatos({ servicioId: id, lista: [] });
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [api, id, avance]);
+
+  // Lo cargado de otro servicio no sirve para este.
+  return datos && datos.servicioId === id ? datos.lista : null;
+}
 
 interface PanelRutaProps extends AccionesServicioProps {
   ruta: RutaVista;
@@ -35,7 +79,7 @@ const PanelRuta: React.FC<PanelRutaProps> = ({
   ...acciones
 }) => {
   const paraderos = ruta.paraderos;
-  const completados = servicio ? servicio.paraderosCompletados : 0;
+  const seguimiento = useSeguimiento(servicio);
   const ordenados = ordenarServicios(servicios);
   const enVivo = servicio ? serviciosEnVivo.has(servicio.id) : false;
 
@@ -222,7 +266,17 @@ const PanelRuta: React.FC<PanelRutaProps> = ({
               {paraderos.map((p, i) => {
                 const esDestino = i === paraderos.length - 1 && paraderos.length > 1;
                 const esOrigen = i === 0;
-                const hecha = servicio !== null && i < completados;
+                // Estado real de este paradero en el servicio (por id del paradero; si no, por orden).
+                const seg = servicio
+                  ? seguimiento?.find((x) => x.rutaParaderoId === p.id) ??
+                    seguimiento?.find((x) => x.orden === p.orden)
+                  : undefined;
+                const hecha = Boolean(seg?.horaLlegadaReal);
+                // En un servicio finalizado, lo que quedó sin llegada ya no se va a registrar.
+                const omitida =
+                  !hecha &&
+                  seg !== undefined &&
+                  (seg.estado === 'OMITIDO' || servicio?.estado === 'FINALIZADO');
                 const hora = servicio
                   ? sumarMinutos(servicio.horaSalida, p.minutosAcumulados)
                   : esOrigen
@@ -246,8 +300,25 @@ const PanelRuta: React.FC<PanelRutaProps> = ({
                     )}
                     <span className="relative z-[1] mt-1 flex h-6 w-6 shrink-0 items-center justify-center">
                       {esDestino ? (
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#0f1f4b]">
-                          <Flag className="h-3.5 w-3.5 text-amber-400" />
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-md ${
+                            omitida ? 'border-2 border-red-300 bg-red-50' : ''
+                          }`}
+                          style={omitida ? undefined : { backgroundColor: hecha ? ruta.color : '#0f1f4b' }}
+                          title={hecha ? 'Llegó al destino' : omitida ? 'Destino sin llegada registrada' : undefined}
+                        >
+                          <Flag
+                            className={`h-3.5 w-3.5 ${hecha ? 'text-white' : omitida ? 'text-red-500' : 'text-amber-400'}`}
+                          />
+                        </span>
+                      ) : omitida ? (
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center border-2 border-red-300 bg-red-50 text-red-500 ${
+                            esOrigen ? 'rounded-md' : 'rounded-full'
+                          }`}
+                          title="Sin llegada registrada (omitido)"
+                        >
+                          <X className="h-3.5 w-3.5" strokeWidth={3} />
                         </span>
                       ) : (
                         <span
@@ -256,11 +327,11 @@ const PanelRuta: React.FC<PanelRutaProps> = ({
                           }`}
                           style={{
                             borderColor: ruta.color,
-                            backgroundColor: esOrigen || hecha ? ruta.color : '#fff',
-                            color: esOrigen || hecha ? '#fff' : ruta.color,
+                            backgroundColor: hecha ? ruta.color : '#fff',
+                            color: hecha ? '#fff' : ruta.color,
                           }}
                         >
-                          {hecha && !esOrigen ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : i + 1}
+                          {hecha ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : i + 1}
                         </span>
                       )}
                     </span>
@@ -276,13 +347,28 @@ const PanelRuta: React.FC<PanelRutaProps> = ({
                         </span>
                         <span className="block truncate text-[11px] text-slate-500">{detalle}</span>
                       </span>
-                      <span
-                        className={`shrink-0 pt-0.5 font-mono text-[12px] font-semibold ${
-                          hecha ? 'text-slate-400 line-through' : 'text-slate-700'
-                        }`}
-                      >
-                        {hora}
-                      </span>
+                      {hecha ? (
+                        <span className="flex shrink-0 flex-col items-end pt-0.5 leading-tight">
+                          <span
+                            className={`font-mono text-[12px] font-bold ${COLOR_LLEGADA[seg!.estado] ?? 'text-slate-700'}`}
+                            title={
+                              seg!.diferenciaMin != null
+                                ? `Llegó ${horaCorta(seg!.horaLlegadaReal)} (${seg!.diferenciaMin > 0 ? '+' : ''}${seg!.diferenciaMin} min)`
+                                : undefined
+                            }
+                          >
+                            {horaCorta(seg!.horaLlegadaReal)}
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-400 line-through">{hora}</span>
+                        </span>
+                      ) : omitida ? (
+                        <span className="flex shrink-0 flex-col items-end pt-0.5 leading-tight">
+                          <span className="font-mono text-[12px] font-semibold text-slate-400 line-through">{hora}</span>
+                          <span className="text-[10px] font-semibold text-red-500">Omitido</span>
+                        </span>
+                      ) : (
+                        <span className="shrink-0 pt-0.5 font-mono text-[12px] font-semibold text-slate-700">{hora}</span>
+                      )}
                     </button>
                   </li>
                 );

@@ -5,6 +5,7 @@ import type { SoundId } from './types';
 import type { SeveridadAlerta } from './settingsApi';
 import { getAlertSoundConfig } from './useUserSettings';
 import { isAudioBlocked, startSound, type SoundHandle } from './soundPlayer';
+import { VELSAT_TOAST_CLASS, velsatToast, velsatToastPosition } from './velsatToast';
 
 /*
  * Aviso en pantalla + sonido de una alerta, según Configuración > Alertas y sonidos.
@@ -52,6 +53,17 @@ export interface NotifyAlertOptions {
    * caché local todavía no tenga ese tipo agregado.
    */
   trustServer?: boolean;
+  /** Agrega el botón OK al aviso (aunque el sonido no se repita) y se ejecuta al pulsarlo */
+  onOk?: () => void;
+}
+
+/** Color de fondo del aviso según el tipo de alerta */
+function alertToastBackground(eventKey: string, severity?: SeveridadAlerta | null): string {
+  if (eventKey === 'geofenceEnter') return '#059669'; // verde
+  if (eventKey === 'geofenceExit') return '#ea580c'; // naranja
+  if (severity === 'critical') return '#dc2626'; // rojo
+  if (severity === 'warning') return '#ea580c'; // naranja
+  return '#2563eb'; // azul
 }
 
 /** Muestra el aviso y reproduce el sonido. Devuelve false si el tipo no está en "Mis notificaciones". */
@@ -66,15 +78,29 @@ export function notifyAlert(opts: NotifyAlertOptions): boolean {
   const volume = opts.volume ?? (cfg.enabled ? cfg.volume : 80);
   const loop = Boolean(opts.loop ?? (cfg.enabled ? cfg.loop : false));
 
-  // 1. Aviso en pantalla primero: si el audio fallara, el aviso ya salió
+  // 1. Aviso en pantalla primero: si el audio fallara, el aviso ya salió.
+  // Fondo de color fuerte y letras blancas (estilos en globals.css). En las pantallas con
+  // mapa van arriba a la izquierda, en el espacio libre sobre el panel de unidades; en las
+  // demás, arriba a la derecha.
+  const bg = alertToastBackground(opts.eventKey, opts.severity);
   const toastOptions = {
     id: opts.id,
     description: opts.description,
+    position: velsatToastPosition(),
+    className: VELSAT_TOAST_CLASS,
+    style: { background: bg, color: '#fff', borderColor: bg },
+    actionButtonStyle: { background: '#fff', color: bg, fontWeight: 600 },
     duration: opts.severity === 'critical' ? 12000 : 7000,
-    ...(loop
+    ...(loop ? { duration: Infinity } : {}),
+    ...(loop || opts.onOk
       ? {
-          duration: Infinity,
-          action: { label: 'OK', onClick: () => stopLoopingAlertSound(opts.id) },
+          action: {
+            label: 'OK',
+            onClick: () => {
+              stopLoopingAlertSound(opts.id);
+              opts.onOk?.();
+            },
+          },
           onDismiss: () => stopLoopingAlertSound(opts.id),
         }
       : {}),
@@ -91,7 +117,7 @@ export function notifyAlert(opts: NotifyAlertOptions): boolean {
     try {
       stopLoopingAlertSound(opts.id);
       const handle = startSound(sound, volume, cfg.masterVolume, loop);
-      if (loop) loopingSounds.set(opts.id, handle);
+      if (loop || opts.onOk) loopingSounds.set(opts.id, handle);
       soundNote = `sonido ${sound}${loop ? ' (repite hasta OK)' : ''}`;
 
       // Sin ningún clic en la página el navegador no deja sonar: se avisa una vez
@@ -99,7 +125,7 @@ export function notifyAlert(opts: NotifyAlertOptions): boolean {
         soundNote += ' — bloqueado por el navegador hasta un clic';
         if (!audioHintShown) {
           audioHintShown = true;
-          toast.info('Haz clic en cualquier parte de la página para activar el sonido de las alertas', {
+          velsatToast.info('Haz clic en cualquier parte de la página para activar el sonido de las alertas', {
             id: 'alerts-audio-blocked',
             duration: 10000,
           });
@@ -112,4 +138,60 @@ export function notifyAlert(opts: NotifyAlertOptions): boolean {
   }
   console.info(`[Alertas] Aviso mostrado: ${opts.title} · ${soundNote}`);
   return true;
+}
+
+/* ===================================================================================
+ * SIMULADOR DE ALERTAS (solo en desarrollo, `npm run dev`; no existe en producción)
+ *
+ * Para ver cómo se verán y sonarán las alertas en tiempo real sin esperar una real.
+ * En la consola del navegador (F12 → Consola), en cualquier pantalla de Trackvel:
+ *
+ *   simularAlertas()            → lanza todos los tipos, uno cada 1.5 s
+ *   simularAlertas('sos')       → solo uno: entrada, salida, velocidad, sos, energia,
+ *                                 encendido, apagado, online, offline
+ *   simularAlertas('todas', { sinSonido: true })  → sin sonido
+ * =================================================================================== */
+
+type SimulatedAlert = Omit<NotifyAlertOptions, 'id' | 'description' | 'trustServer'> & { speed?: number };
+
+const SIMULATED_ALERTS: Record<string, SimulatedAlert> = {
+  entrada: { eventKey: 'geofenceEnter', title: 'S119-CML417 entró a Desembarque (Rampa Ato)', severity: 'info', sound: 'ding' },
+  salida: { eventKey: 'geofenceExit', title: '834-D6Y950 salió de Base Lima — permanencia 42 min', severity: 'info', sound: 'chime' },
+  velocidad: { eventKey: 'deviceOverspeed', title: '314-CZY432 · Exceso de velocidad', severity: 'warning', sound: 'classic', speed: 98 },
+  sos: { eventKey: 'alarm:sos', title: 'H449-BXR060 · Botón de pánico (SOS)', severity: 'critical', sound: 'siren', loop: true },
+  energia: { eventKey: 'alarm:powercut', title: 'H450-BXQ494 · Corte de energía', severity: 'critical', sound: 'alarm' },
+  encendido: { eventKey: 'ignitionOn', title: '312-DAJ135 · Encendido de motor', severity: 'info', sound: 'ding' },
+  apagado: { eventKey: 'ignitionOff', title: '320-DAH636 · Apagado de motor', severity: 'info', sound: 'ding' },
+  online: { eventKey: 'deviceOnline', title: 'H442-BXR197 · Unidad en línea', severity: 'info', sound: 'beep' },
+  offline: { eventKey: 'deviceOffline', title: 'H443-BXR383 · Unidad desconectada', severity: 'warning', sound: 'chime' },
+};
+
+let simSeq = 0;
+
+function simulateAlerts(tipo: string = 'todas', opciones: { sinSonido?: boolean } = {}) {
+  const keys = tipo === 'todas' ? Object.keys(SIMULATED_ALERTS) : [tipo];
+  const unknown = keys.filter((k) => !SIMULATED_ALERTS[k]);
+  if (unknown.length) {
+    console.warn(`[Simulador] Tipo desconocido: ${unknown.join(', ')}. Usa: todas, ${Object.keys(SIMULATED_ALERTS).join(', ')}`);
+    return;
+  }
+  keys.forEach((key, i) => {
+    setTimeout(() => {
+      const { speed, ...alert } = SIMULATED_ALERTS[key];
+      const hora = new Date().toLocaleTimeString('es-PE');
+      notifyAlert({
+        ...alert,
+        id: `simulada-${key}-${++simSeq}`,
+        description: `Hora: ${hora}${speed ? ` · ${speed} km/h` : ''}`,
+        sound: opciones.sinSonido ? 'none' : alert.sound,
+        // Se muestra aunque el tipo no esté en "Mis notificaciones"
+        trustServer: true,
+      });
+    }, i * 1500);
+  });
+  console.info(`[Simulador] ${keys.length} alerta(s) simulada(s). Tipos: todas, ${Object.keys(SIMULATED_ALERTS).join(', ')}`);
+}
+
+if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
+  (window as unknown as { simularAlertas: typeof simulateAlerts }).simularAlertas = simulateAlerts;
 }

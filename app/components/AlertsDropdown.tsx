@@ -37,15 +37,11 @@ function parseDate(dateStr: string): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
-/** "02:59" + "p. m." (sin segundos) */
-function formatRowTime(dateStr: string): { time: string; period: string } {
+/** "14:59" (24 h, sin segundos: cabe en una sola línea sin "a. m./p. m.") */
+function formatRowTime(dateStr: string): string {
   const d = parseDate(dateStr);
-  if (!d) return { time: '--:--', period: '' };
-  const h = d.getHours();
-  return {
-    time: `${String(h % 12 || 12).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
-    period: h < 12 ? 'a. m.' : 'p. m.',
-  };
+  if (!d) return '--:--';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 const dayKeyOf = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -579,31 +575,31 @@ export default function AlertsDropdown() {
             style={{ height: 'calc(100vh - 36px)' }}
           >
             {/* Header */}
-            <div className="flex h-[52px] shrink-0 items-center gap-1.5 pl-2 pr-2.5">
+            <div className="flex h-10 shrink-0 items-center gap-1 pl-1.5 pr-3">
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
                 title="Cerrar"
-                className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[#475569] transition hover:bg-[#f1f5f9] hover:text-[#0f172a]"
               >
-                <ChevronLeft size={16} strokeWidth={2.4} />
+                <ChevronLeft size={15} strokeWidth={2.4} />
               </button>
-              <h3 className="mr-auto text-[15px] font-bold">Alertas</h3>
-              <span className="px-1 text-[11.5px] font-semibold" style={{ ...NUM, color: PRIMARY }}>
+              <h3 className="mr-auto text-[14px] font-bold">Alertas</h3>
+              <span className="text-[11px] font-semibold" style={{ ...NUM, color: PRIMARY }}>
                 {todayCount} hoy
               </span>
             </div>
 
             {/* Buscador + filtro por tipo */}
-            <div className="flex shrink-0 items-center gap-2 border-b border-[#e2e8f0] px-3 pb-2.5">
-              <label className="flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-[6px] border border-[#e2e8f0] px-2.5 transition focus-within:border-[#113EB9]">
-                <Search size={14} className="shrink-0 text-[#94a3b8]" />
+            <div className="flex shrink-0 items-center gap-1.5 border-b border-[#e2e8f0] px-3 pb-2">
+              <label className="flex h-[30px] min-w-0 flex-1 items-center gap-1.5 rounded-[6px] border border-[#e2e8f0] px-2 transition focus-within:border-[#113EB9]">
+                <Search size={13} className="shrink-0 text-[#94a3b8]" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Buscar placa o geocerca"
-                  className="min-w-0 flex-1 bg-transparent text-[12.5px] font-medium text-[#0f172a] outline-none placeholder:font-normal placeholder:text-[#94a3b8]"
+                  className="min-w-0 flex-1 bg-transparent text-[12px] font-medium text-[#0f172a] outline-none placeholder:font-normal placeholder:text-[#94a3b8]"
                 />
               </label>
 
@@ -613,7 +609,7 @@ export default function AlertsDropdown() {
                   type="button"
                   onClick={() => setIsFilterMenuOpen((prev) => !prev)}
                   title="Filtrar por tipo de alerta"
-                  className="flex h-[34px] max-w-[160px] items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] font-semibold transition"
+                  className="flex h-[30px] max-w-[160px] items-center gap-1.5 rounded-[6px] border px-2 text-[11.5px] font-semibold transition"
                   style={
                     filterType !== 'all' || isFilterMenuOpen
                       ? { borderColor: PRIMARY, background: PRIMARY_SOFT, color: PRIMARY }
@@ -639,7 +635,7 @@ export default function AlertsDropdown() {
                 </button>
 
                 {isFilterMenuOpen && (
-                  <div className="absolute right-0 top-[38px] z-30 w-[250px] rounded-[8px] border border-[#e2e8f0] bg-white p-1 shadow-[0_10px_30px_rgba(15,23,42,.14)] animate-in fade-in zoom-in-95">
+                  <div className="absolute right-0 top-[34px] z-30 w-[250px] rounded-[8px] border border-[#e2e8f0] bg-white p-1 shadow-[0_10px_30px_rgba(15,23,42,.14)] animate-in fade-in zoom-in-95">
                     <p className="px-2 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[.06em] text-[#94a3b8]">
                       Tipo de alerta
                     </p>
@@ -713,7 +709,7 @@ export default function AlertsDropdown() {
               ) : (
                 alertsByDay.map((group) => (
                   <section key={group.key}>
-                    <div className="sticky top-0 z-[1] flex h-7 items-center border-b border-[#e2e8f0] bg-[#f8fafc] px-3.5 text-[10px] font-bold uppercase tracking-[.06em] text-[#64748b]">
+                    <div className="sticky top-0 z-[1] flex h-6 items-center border-b border-[#e2e8f0] bg-[#f8fafc] px-3 text-[10px] font-bold uppercase tracking-[.06em] text-[#64748b]">
                       {group.label}
                     </div>
 
@@ -723,14 +719,17 @@ export default function AlertsDropdown() {
                       const visual = getAlertVisual(eventKey, alert.severity);
                       const TypeIcon = visual.icon;
                       const isSelected = selectedAlertId === alert.id;
-                      const { time, period } = formatRowTime(alert.serverTime);
+                      const time = formatRowTime(alert.serverTime);
                       const speed = alert.speed != null ? Math.round(alert.speed) : null;
+                      const detalle = isGeofence ? alert.geofenceName || 'Geocerca' : getAlertName(eventKey);
 
+                      // Una sola línea por alerta: hora · tipo (ícono de color) · placa · geocerca · velocidad · ubicar
                       return (
                         <div
                           key={alert.id}
                           onClick={() => handleToggleAlertLocation(alert)}
-                          className={`grid min-h-[54px] cursor-pointer grid-cols-[44px_minmax(0,1fr)_auto_28px] items-center gap-x-2.5 border-b border-[#f1f5f9] py-1.5 pl-3.5 pr-2.5 transition ${
+                          title={`${visual.short} · ${alert.deviceID} · ${detalle}`}
+                          className={`grid h-[30px] cursor-pointer grid-cols-[34px_18px_86px_minmax(0,1fr)_auto_22px] items-center gap-x-1.5 border-b border-[#f1f5f9] pl-3 pr-1.5 transition ${
                             isSelected ? '' : 'hover:bg-[#f8fafc]'
                           }`}
                           style={
@@ -740,41 +739,37 @@ export default function AlertsDropdown() {
                           }
                         >
                           {/* Hora */}
-                          <div className="leading-[1.2]" style={NUM}>
-                            <p className="text-[12.5px] font-semibold">{time}</p>
-                            <p className="text-[10px] font-medium text-[#94a3b8]">{period}</p>
-                          </div>
+                          <span className="text-[11.5px] font-semibold text-[#334155]" style={NUM}>
+                            {time}
+                          </span>
 
-                          {/* Placa + tipo / geocerca */}
-                          <div className="min-w-0">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span className="truncate text-[12.5px] font-semibold uppercase tracking-[.02em] text-[#1e3a8a]">
-                                {alert.deviceID}
-                              </span>
-                              <span
-                                className="flex shrink-0 items-center gap-0.5 text-[11px] font-semibold"
-                                style={{ color: visual.hex.fg }}
-                              >
-                                <TypeIcon size={11} strokeWidth={2.6} />
-                                {visual.short}
-                              </span>
-                            </div>
-                            <p className="truncate text-[12px] text-[#64748b]">
-                              {isGeofence ? alert.geofenceName || 'Geocerca' : getAlertName(eventKey)}
-                            </p>
-                          </div>
+                          {/* Tipo: Entrada (verde →), Salida (rojo ←), etc. */}
+                          <span
+                            className="flex h-[18px] w-[18px] items-center justify-center rounded-[4px]"
+                            style={{ background: visual.hex.bg, color: visual.hex.fg }}
+                          >
+                            <TypeIcon size={11} strokeWidth={2.8} />
+                          </span>
+
+                          {/* Placa */}
+                          <span className="truncate text-[11.5px] font-semibold uppercase text-[#1e3a8a]">
+                            {alert.deviceID}
+                          </span>
+
+                          {/* Geocerca o nombre de la alerta */}
+                          <span className="truncate text-[11.5px] text-[#64748b]">{detalle}</span>
 
                           {/* Velocidad */}
-                          <div className="whitespace-nowrap text-right" style={NUM}>
+                          <span className="whitespace-nowrap text-right" style={NUM}>
                             {speed != null && (
                               <>
-                                <span className={`text-[13px] font-bold ${speed === 0 ? 'text-[#94a3b8]' : ''}`}>
+                                <span className={`text-[11.5px] font-bold ${speed === 0 ? 'text-[#94a3b8]' : ''}`}>
                                   {speed}
                                 </span>
-                                <span className="ml-0.5 text-[10.5px] font-medium text-[#94a3b8]">km/h</span>
+                                <span className="ml-0.5 text-[9.5px] font-medium text-[#94a3b8]">km/h</span>
                               </>
                             )}
-                          </div>
+                          </span>
 
                           {/* Ubicar en el mapa */}
                           <button
@@ -784,13 +779,13 @@ export default function AlertsDropdown() {
                               handleToggleAlertLocation(alert);
                             }}
                             title={isSelected ? 'Quitar del mapa' : 'Ubicar en el mapa'}
-                            className={`flex h-7 w-7 items-center justify-center rounded-[6px] transition ${
+                            className={`flex h-[22px] w-[22px] items-center justify-center rounded-[5px] transition ${
                               isSelected
                                 ? 'text-[#113EB9]'
                                 : 'text-[#94a3b8] hover:bg-[#EEF3FF] hover:text-[#113EB9]'
                             }`}
                           >
-                            <MapPin size={15} strokeWidth={2.2} />
+                            <MapPin size={13} strokeWidth={2.2} />
                           </button>
                         </div>
                       );

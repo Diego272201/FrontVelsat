@@ -33,6 +33,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
+import { velsatToast } from '@/app/components/settings/velsatToast';
 import ModalAddPasajeros from './ModalAddPasajeros';
 
 interface PasajeroData {
@@ -244,37 +245,19 @@ export default function App({ servicioData }: ModalPasajeroProps) {
           return reordenados;
         });
 
-        toast.success(`Pasajero "${pasajero.nombre}" eliminado exitosamente`);
-        
-        // Mostrar confirmación con SweetAlert2
-        Swal.fire({
-          title: 'Eliminado',
-          text: `El pasajero "${pasajero.nombre}" ha sido eliminado correctamente.`,
-          icon: 'success',
-          timer: 2000,
-          showConfirmButton: false
-        });
-        
+        velsatToast.success(`Pasajero "${pasajero.nombre}" eliminado exitosamente`);
       } else {
         const errorData = await response.text();
         console.error('Error del servidor al eliminar:', errorData);
-        toast.error(`Error del servidor: ${response.status}`);
-        
-        Swal.fire({
-          title: 'Error',
-          text: 'No se pudo eliminar el pasajero. Intente nuevamente.',
-          icon: 'error',
+        velsatToast.error('No se pudo eliminar el pasajero', {
+          description: `Error del servidor: ${response.status}. Intente nuevamente.`,
         });
       }
       
     } catch (error) {
       console.error('Error al eliminar pasajero:', error);
-      toast.error('Error de conexión al eliminar el pasajero');
-      
-      Swal.fire({
-        title: 'Error de conexión',
-        text: 'No se pudo conectar con el servidor. Verifique su conexión a internet.',
-        icon: 'error',
+      velsatToast.error('Error de conexión al eliminar el pasajero', {
+        description: 'No se pudo conectar con el servidor. Verifique su conexión a internet.',
       });
     } finally {
       setEliminandoPasajero(null);

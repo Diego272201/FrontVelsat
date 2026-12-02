@@ -10,6 +10,7 @@ import {
 import ModalAddService from './ModalAddService';
 import ModalPasajero from './ModalPasajero';
 import Swal from 'sweetalert2';
+import { velsatToast } from '@/app/components/settings/velsatToast';
 import { useUsername } from '@/hooks/useUsername';
 
 interface ApiService {
@@ -626,19 +627,11 @@ const ServicesSearchSystem: React.FC = () => {
           prevServices.filter((service) => service.id !== codservicio),
         );
 
-        toast.success(`Servicio ${numero} cancelado exitosamente`, {
-          id: toastId,
-        });
-
-        Swal.fire(
-          'Cancelado!',
-          `El servicio ${numero} ha sido cancelado.`,
-          'success',
-        );
+        toast.dismiss(toastId);
+        velsatToast.success(`Servicio ${numero} cancelado exitosamente`);
       } catch (error) {
-        toast.error('Error al cancelar el servicio', { id: toastId });
-
-        Swal.fire('Error!', 'No se pudo cancelar el servicio.', 'error');
+        toast.dismiss(toastId);
+        velsatToast.error('No se pudo cancelar el servicio');
       }
     }
   };

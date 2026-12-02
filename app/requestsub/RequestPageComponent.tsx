@@ -277,7 +277,11 @@ export default function RequestPage() {
   );
 
   const updateCameraButtonStates = useCallback((activeId: string | null) => {
-    document.querySelectorAll('.camera-track-btn').forEach((btn) => {
+    // El contenido de cada popup, también el de los cerrados (que no están en la página)
+    const buttons = Object.values(markersDataRef.current).flatMap((m) =>
+      Array.from(m.content.querySelectorAll('.camera-track-btn')),
+    );
+    buttons.forEach((btn) => {
       const isFollowed = btn.getAttribute('data-device-id') === activeId;
       btn.classList.toggle('pv2-cam-btn-active', isFollowed);
       (btn as HTMLElement).title = isFollowed

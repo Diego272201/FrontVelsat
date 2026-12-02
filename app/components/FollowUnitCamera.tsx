@@ -30,7 +30,7 @@ interface DeviceData {
 
 interface FollowUnitCameraProps {
   device: DeviceData;
-  onClose: () => void;
+  onClose?: () => void;
   isMinimized?: boolean;
   onToggleMinimize?: () => void;
   /**
@@ -51,6 +51,11 @@ interface FollowUnitCameraProps {
    */
   pinned?: boolean;
   onTogglePin?: () => void;
+  /**
+   * Incrustado: se dibuja como una tarjeta pequeña dentro de otro contenedor (el panel
+   * de telemetría) en vez de flotar en la esquina. Sin fijar ni cerrar: vive con el panel.
+   */
+  embedded?: boolean;
 }
 
 const GOOGLE_MAPS_API_KEY =
@@ -66,6 +71,7 @@ export default function FollowUnitCamera({
   keyless = false,
   pinned = false,
   onTogglePin,
+  embedded = false,
 }: FollowUnitCameraProps) {
   const [internalMinimized, setInternalMinimized] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -194,6 +200,84 @@ export default function FollowUnitCamera({
   const headerBtn =
     'flex h-6 w-6 items-center justify-center rounded-[5px] text-white/85 transition-colors hover:bg-white/15 hover:text-white';
 
+  const visor = (
+    <>
+      {/* Iframe actual (permanece visible mientras el nuevo carga para evitar pantalla negra) */}
+      {currentUrl && (
+        <iframe
+          key={currentUrl}
+          src={currentUrl}
+          style={{
+            position: 'absolute',
+            top: '-95px',
+            left: '0',
+            width: 'calc(100% + 60px)',
+            height: 'calc(100% + 111px)',
+            border: 0,
+            zIndex: 1,
+            opacity: 1,
+          }}
+          allowFullScreen
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          title={`Street View - ${device.deviceId}`}
+        />
+      )}
+
+      {/* Iframe entrante (se precarga con opacity 0 encima y hace transición suave cuando esté listo) */}
+      {incomingUrl && (
+        <iframe
+          key={incomingUrl}
+          src={incomingUrl}
+          onLoad={handleIncomingLoad}
+          style={{
+            position: 'absolute',
+            top: '-95px',
+            left: '0',
+            width: 'calc(100% + 60px)',
+            height: 'calc(100% + 111px)',
+            border: 0,
+            zIndex: 2,
+            opacity: incomingReady ? 1 : 0,
+            transition: 'opacity 300ms ease-in-out',
+          }}
+          allowFullScreen
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          title={`Street View nuevo - ${device.deviceId}`}
+        />
+      )}
+
+      {!currentUrl && !incomingUrl && (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-4 text-center text-xs text-neutral-400">
+          <Camera className="h-6 w-6 text-neutral-500" />
+          <span>Cargando vista de calle...</span>
+        </div>
+      )}
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <section
+        aria-label="Cámara fija de unidad"
+        className={`relative flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-neutral-900 transition-[width] duration-200 ${
+          isExpanded ? 'min-h-[210px] w-[340px]' : 'min-h-[100px] w-[170px]'
+        }`}
+      >
+        {visor}
+        <button
+          type="button"
+          onClick={() => setIsExpanded((prev) => !prev)}
+          title={isExpanded ? 'Tamaño normal' : 'Agrandar visor'}
+          className="absolute right-1 top-1 z-10 flex h-5 w-5 items-center justify-center rounded bg-black/50 text-white transition-colors hover:bg-black/75"
+        >
+          {isExpanded ? <Minimize size={12} /> : <Maximize size={12} />}
+        </button>
+      </section>
+    );
+  }
+
   return (
     <aside
       ref={asideRef}
@@ -274,58 +358,7 @@ export default function FollowUnitCamera({
               isExpanded ? 'h-[320px]' : 'h-[180px]'
             }`}
           >
-            {/* Iframe actual (permanece visible mientras el nuevo carga para evitar pantalla negra) */}
-            {currentUrl && (
-              <iframe
-                key={currentUrl}
-                src={currentUrl}
-                style={{
-                  position: 'absolute',
-                  top: '-95px',
-                  left: '0',
-                  width: 'calc(100% + 60px)',
-                  height: 'calc(100% + 111px)',
-                  border: 0,
-                  zIndex: 1,
-                  opacity: 1,
-                }}
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                title={`Street View - ${device.deviceId}`}
-              />
-            )}
-
-            {/* Iframe entrante (se precarga con opacity 0 encima y hace transición suave cuando esté listo) */}
-            {incomingUrl && (
-              <iframe
-                key={incomingUrl}
-                src={incomingUrl}
-                onLoad={handleIncomingLoad}
-                style={{
-                  position: 'absolute',
-                  top: '-95px',
-                  left: '0',
-                  width: 'calc(100% + 60px)',
-                  height: 'calc(100% + 111px)',
-                  border: 0,
-                  zIndex: 2,
-                  opacity: incomingReady ? 1 : 0,
-                  transition: 'opacity 300ms ease-in-out',
-                }}
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                title={`Street View nuevo - ${device.deviceId}`}
-              />
-            )}
-
-            {!currentUrl && !incomingUrl && (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-4 text-center text-xs text-neutral-400">
-                <Camera className="h-6 w-6 text-neutral-500" />
-                <span>Cargando vista de calle...</span>
-              </div>
-            )}
+            {visor}
           </div>
 
  

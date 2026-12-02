@@ -21,6 +21,7 @@ import {
   PlantillaForm,
   SIN_GRUPO,
   Sentido,
+  SeguimientoParadero,
 } from './types';
 import type { ReporteServiciosApi } from './reportes/types';
 import { isoToDdMmYyyy } from './utils';
@@ -215,6 +216,12 @@ export function useServiciosRutasApi() {
           params: { desde: fecha, hasta: fecha },
         });
         return data.map(aServicio);
+      },
+
+      // Detalle de un servicio: llegada / salida / estado real de cada paradero.
+      async getSeguimiento(id: number): Promise<SeguimientoParadero[]> {
+        const { data } = await axios.get<{ paraderos?: SeguimientoParadero[] | null }>(`${raiz}/servicios/${id}`);
+        return data?.paraderos ?? [];
       },
 
       // Reporte por servicio: servicios del rango con sus paraderos y los totales, en una sola llamada.

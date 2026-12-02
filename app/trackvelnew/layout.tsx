@@ -6,7 +6,8 @@ import Tollbar from '../components/Tollbar';
 export default function Layout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const showTollbar = pathname === '/trackvelnew';
-  const isGeocercas = pathname?.includes('/geocercas');
+  // Geocercas y Telemetría manejan su propio layout a pantalla completa
+  const isGeocercas = pathname?.includes('/geocercas') || pathname?.includes('/telemetria');
   return (
     <div style={{ display: 'flex', height: '100vh' }}>
       {isGeocercas ? (

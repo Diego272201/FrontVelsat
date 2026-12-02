@@ -1,4 +1,5 @@
 'use client';
+import { conVelocidadCan } from './telemetriaTeltonika';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
@@ -278,7 +279,7 @@ useEffect(() => {
 
       if (updatedDevice) {
         setFechaActual(data.fechaActual);
-        setDevice(updatedDevice);
+        setDevice(conVelocidadCan(updatedDevice as Device));
       }
     } catch (error) {
       console.error('Error obteniendo datos del dispositivo:', error);

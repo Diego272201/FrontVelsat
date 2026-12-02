@@ -1,4 +1,5 @@
 'use client';
+import { conVelocidadCan } from '@/app/request/telemetriaTeltonika';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AlertCircle, Clock8 } from 'lucide-react';
@@ -202,7 +203,7 @@ const SeguimientoUnidadContent = () => {
 
         if (updatedDevice) {
           setFechaActual(data.fechaActual);
-          setDevice(updatedDevice);
+          setDevice(conVelocidadCan(updatedDevice as Device));
         }
       } catch (error) {
         // Silently handle error in polling

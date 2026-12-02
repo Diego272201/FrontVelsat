@@ -144,10 +144,10 @@ const PanelServicios: React.FC<PanelServiciosProps> = ({
       <div className="border-b border-slate-200 px-4 pb-3 pt-3.5">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-900">
+            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
               Servicios {esHoy ? 'de hoy' : 'del día'}
             </div>
-            <div className="mt-0.5 text-[15px] font-bold text-slate-900 tracking-tight">
+            <div className="mt-0.5 text-[12.5px] font-bold text-slate-800">
               {fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1)}
             </div>
           </div>
@@ -170,15 +170,15 @@ const PanelServicios: React.FC<PanelServiciosProps> = ({
                 key={f}
                 type="button"
                 onClick={() => setFiltro(f)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] transition-all shadow-2xs ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] transition-all ${
                   activo
-                    ? 'border-[#113EB9] bg-[#113EB9] text-white font-bold'
+                    ? 'border-[#1E40AF] bg-[#1E40AF] text-white font-bold'
                     : 'border-slate-300 bg-white text-slate-700 font-semibold hover:border-slate-400 hover:bg-slate-50'
                 }`}
               >
                 <span>{f === 'TODOS' ? 'Todos' : ESTADO_SERVICIO_LABEL[f]}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10.5px] font-bold ${
+                  className={`rounded-full px-1.5 text-[10.5px] font-bold ${
                     activo ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-700'
                   }`}
                 >
@@ -243,38 +243,20 @@ const PanelServicios: React.FC<PanelServiciosProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-baseline gap-2">
-                            <span className="font-mono text-[15px] font-bold text-slate-900 tracking-tight">
+                            <span className="font-mono text-[13px] font-bold text-slate-800">
                               {s.horaSalida}
                             </span>
                             {ruta && (
-                              <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-600 shadow-2xs border border-slate-200/80">
-                                <span className="text-slate-400">llega</span>
-                                <span className="font-mono font-bold text-slate-800">
-                                  {sumarMinutos(s.horaSalida, ruta.duracionMin)}
-                                </span>
+                              <span className="text-[10.5px] text-slate-500">
+                                llega {sumarMinutos(s.horaSalida, ruta.duracionMin)}
                               </span>
                             )}
                           </div>
-                          <div className="mt-1 flex items-center gap-1.5 truncate text-[12.5px]">
-                            <span
-                              className="inline-flex shrink-0 items-center rounded px-1.5 py-0.2 font-mono text-[10.5px] font-bold tracking-tight whitespace-nowrap shadow-2xs"
-                              style={
-                                enVivo
-                                  ? {
-                                      backgroundColor: '#ffffff',
-                                      color: '#0f172a',
-                                      border: '1px solid rgba(255, 255, 255, 0.8)',
-                                    }
-                                  : {
-                                      backgroundColor: `${color}18`,
-                                      color: color,
-                                      border: `1px solid ${color}35`,
-                                    }
-                              }
-                            >
+                          <div className="mt-0.5 flex items-center gap-1.5 truncate">
+                            <span className="shrink-0 font-mono text-[11px] font-semibold text-slate-400">
                               {s.rutaCodigo}
                             </span>
-                            <span className="truncate font-semibold text-slate-900" title={s.rutaNombre}>
+                            <span className="truncate text-[12px] font-semibold text-slate-800" title={s.rutaNombre}>
                               {s.rutaNombre}
                             </span>
                             {s.rutaSentido === 'REGRESO' && (
@@ -286,15 +268,15 @@ const PanelServicios: React.FC<PanelServiciosProps> = ({
                         </div>
                         <EstadoChip estado={s.estado} />
                       </div>
-                      <div className="flex items-center gap-2.5 text-[12px]">
-                        <span className="inline-flex items-center gap-1 font-mono font-bold text-slate-800 bg-white px-1.5 py-0.5 rounded border border-slate-200/80 shadow-2xs">
-                          <Bus className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                      <div className="flex items-center gap-2.5 text-[10.5px] text-slate-500">
+                        <span className="inline-flex items-center gap-1 font-mono">
+                          <Bus className="h-3 w-3 shrink-0 text-slate-400" />
                           <span>{s.deviceID}</span>
                         </span>
                         {s.conductorNombre && (
-                          <span className="flex min-w-0 items-center gap-1 font-medium text-slate-700 truncate">
-                            <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                            <span className="truncate font-semibold text-slate-800">{s.conductorNombre}</span>
+                          <span className="flex min-w-0 items-center gap-1 truncate">
+                            <User className="h-3 w-3 shrink-0 text-slate-400" />
+                            <span className="truncate">{s.conductorNombre}</span>
                           </span>
                         )}
                       </div>

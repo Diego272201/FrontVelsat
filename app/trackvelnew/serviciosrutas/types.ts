@@ -70,6 +70,20 @@ export interface Servicio {
   totalParaderos: number;
 }
 
+/** Seguimiento de un paradero dentro de un servicio (GET servicios/{id} → paraderos). */
+export interface SeguimientoParadero {
+  /** Id del paradero de la ruta (Paradero.id). */
+  rutaParaderoId: number;
+  orden: number;
+  /** "yyyy-MM-ddTHH:mm:ss" en hora de Perú. */
+  horaEsperada: string | null;
+  horaLlegadaReal: string | null;
+  horaSalidaReal: string | null;
+  /** Minutos de diferencia con la hora esperada (+ = retraso). */
+  diferenciaMin: number | null;
+  estado: EstadoParadero;
+}
+
 export interface NuevoServicioForm {
   deviceID: string;
   rutaId: number | null;

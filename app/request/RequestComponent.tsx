@@ -12,25 +12,39 @@ import { useGoogleMaps } from '@/context/GoogleMapsContext';
 import ExpiryAlerts from '../components/ExpiryAlerts';
 import FollowUnitCamera from '../components/FollowUnitCamera';
 import ShareUnitDrawer from '../components/ShareUnitDrawer';
-import { startSound, SoundHandle } from '@/app/components/settings/soundPlayer';
 import {
   getCurrentUser,
   loadSettings,
   getAlertSoundConfig,
   getSpeedLimitForUnit,
 } from '@/app/components/settings/useUserSettings';
-import { claimOnce } from '@/app/components/settings/alertNotifier';
+import {
+  claimOnce,
+  notifyAlert,
+  stopLoopingAlertSound,
+} from '@/app/components/settings/alertNotifier';
 import { OVERSPEED_NOTIFY_WINDOW_MS } from '@/app/trackvelnew/geocercas/useGeofenceSignalR';
 import { isCurrentlyQuietHours } from '@/app/components/settings/mockData';
 import { useMarkerClustering } from '@/app/components/settings/useMarkerClustering';
 import { resolveVehicleMarkerSpec } from '@/app/components/settings/vehicleIcons';
 import { isSinglePopupMode } from '@/app/components/settings/localPrefs';
+import { VELSAT_TOAST_CLASS } from '@/app/components/settings/velsatToast';
+import { getActiveAnnouncements } from '@/app/components/announcements/announcements';
+import TelemetriaPanel from './TelemetriaPanel';
+import {
+  conVelocidadCan,
+  leerTelemetria,
+  tieneTelemetria,
+} from './telemetriaTeltonika';
 
 function sanitize(value: string): string {
   const el = document.createElement('div');
   el.textContent = value;
   return el.innerHTML;
 }
+
+/** Id del aviso de exceso de velocidad de una unidad (uno por unidad) */
+const overspeedAlertId = (deviceId: string) => `overspeed-${deviceId.toUpperCase()}`;
 
 function readFollowPreference(): boolean {
   try {
@@ -175,6 +189,17 @@ const formatOdometerKm = (km?: number | null) => {
   return Number.isFinite(n) && n > 0 ? Math.round(n).toLocaleString('es-PE') : '—';
 };
 
+/* ---------- Telemetría CAN (solo unidades con telemetria = true) ---------- */
+
+/** Kilometraje del popup: para unidades con telemetría se usa el odómetro del tablero (io87) */
+function kilometrajePopup(device: DeviceList): { km?: number; tablero: boolean } {
+  if (tieneTelemetria(device)) {
+    const t = leerTelemetria(device.attributes, device.ignition);
+    if (t.odometroFuente === 'tablero') return { km: t.odometroKm, tablero: true };
+  }
+  return { km: device.lastOdometerKM, tablero: false };
+}
+
 /**
  * "Un solo popup abierto" (Configuración → Preferencias, guardado en este navegador):
  * antes de abrir el popup de una unidad se cierran los de las demás.
@@ -202,6 +227,11 @@ interface DeviceList {
   lastValidHeading: number;
   lastGPSTimestamp: number;
   lastOdometerKM: number;
+  // Telemetría CAN (Teltonika): si es true, `attributes` trae los datos del equipo en formato Traccar
+  telemetria?: boolean | number | null;
+  // Ignición (contacto) de cualquier unidad: true / false / null = sin dato
+  ignition?: boolean | null;
+  attributes?: Record<string, unknown> | null;
   rutaact: string;
   servicio: string;
   // '1' = programado, '2' = en curso, null = sin servicio (solo usuario movilbus)
@@ -302,6 +332,8 @@ export default function RequestPage() {
   const { data: session, status } = useSession();
   const [deviceList, setDeviceList] = useState<DeviceList[]>([]);
   const [shareDeviceId, setShareDeviceId] = useState<string | null>(null);
+  // Unidad cuya telemetría se muestra en el panel inferior
+  const [telemetriaDeviceId, setTelemetriaDeviceId] = useState<string | null>(null);
   const markersDataRef = useRef<{ [key: string]: MarkerData }>({});
   const { isLoaded } = useGoogleMaps();
   const {
@@ -329,7 +361,14 @@ export default function RequestPage() {
     followPreferenceRef.current = readFollowPreference();
   }, []);
   const updateCameraButtonStates = useCallback((activeId: string | null) => {
-    document.querySelectorAll('.camera-track-btn').forEach((btn) => {
+    // Se recorre el contenido de cada popup (no el documento): un popup cerrado no está en la
+    // página y, si no se actualiza ahora, al reabrirlo mostraría la cámara como activa.
+    const buttons = Object.values(markersDataRef.current).flatMap((m) =>
+      Array.from(
+        (m.popup2?.containerDiv as HTMLElement | undefined)?.querySelectorAll('.camera-track-btn') ?? [],
+      ),
+    );
+    buttons.forEach((btn) => {
       const btnDeviceId = btn.getAttribute('data-device-id');
       const isFollowed = btnDeviceId === activeId;
       const btnEl = btn as HTMLElement;
@@ -346,8 +385,40 @@ export default function RequestPage() {
     });
   }, []);
 
+  // Al elegir una unidad (mapa o lista), el panel de telemetría se abre solo si ella tiene
+  // telemetría; si no, se oculta para no mostrar los datos de la anterior
+  const deviceListRef = useRef<DeviceList[]>([]);
+  deviceListRef.current = deviceList;
+  const sincronizarPanelTelemetria = useCallback((deviceId: string) => {
+    const unidad = deviceListRef.current.find((d) => d.deviceId === deviceId);
+    setTelemetriaDeviceId(unidad && tieneTelemetria(unidad) ? deviceId : null);
+  }, []);
+
+  /**
+   * Al elegir una unidad (marcador o lista), qué pasa con el visor de cámara:
+   * - Con "Seguir unidad seleccionada" activada, o con el visor abierto y fijado: pasa a esa unidad.
+   * - Sin ella: el visor que se abrió con el botón de cámara se cierra al elegir OTRA unidad.
+   */
+  const syncCameraWithSelection = useCallback(
+    (deviceId: string) => {
+      const current = followedDeviceIdRef.current;
+      const keep =
+        followPreferenceRef.current ||
+        current === deviceId ||
+        (current !== null && cameraPinnedRef.current);
+      const next = keep ? deviceId : null;
+      followedDeviceIdRef.current = next;
+      setFollowedDeviceId(next);
+      updateCameraButtonStates(next);
+    },
+    [updateCameraButtonStates],
+  );
+
   onDetailPopupClosedRef.current = (deviceId: string) => {
-    if (followedDeviceIdRef.current !== deviceId || cameraPinnedRef.current) return;
+    if (followedDeviceIdRef.current !== deviceId) return;
+    // Con telemetría no hay visor flotante que fijar: el fijado no aplica
+    const unidad = deviceList.find((d) => d.deviceId === deviceId);
+    if (cameraPinnedRef.current && !(unidad && tieneTelemetria(unidad))) return;
     followedDeviceIdRef.current = null;
     setFollowedDeviceId(null);
     updateCameraButtonStates(null);
@@ -355,31 +426,13 @@ export default function RequestPage() {
 
 
   const clickListenerAttached = useRef<boolean>(false);
-  const soundHandleRef = useRef<SoundHandle | null>(null);
   const alertTimeouts = useRef<{ [key: string]: NodeJS.Timeout }>({});
 
-  const stopSpeedAlert = useCallback(() => {
-    if (soundHandleRef.current) {
-      soundHandleRef.current.stop();
-      soundHandleRef.current = null;
-    }
+  /** Corta el sonido del aviso de velocidad de una unidad, o el de todas si no se indica. */
+  const stopSpeedAlert = useCallback((deviceId?: string) => {
+    const ids = deviceId ? [deviceId] : Object.keys(activeAlerts.current);
+    ids.forEach((id) => stopLoopingAlertSound(overspeedAlertId(id)));
   }, []);
-
-  const playSpeedAlert = useCallback(() => {
-    stopSpeedAlert();
-    try {
-      const cfg = getAlertSoundConfig('deviceOverspeed');
-      if (!cfg.enabled || cfg.muteAll || cfg.sound === 'none') return;
-      soundHandleRef.current = startSound(
-        cfg.sound,
-        cfg.volume,
-        cfg.masterVolume,
-        cfg.loop,
-      );
-    } catch (e) {
-      console.error('Error al reproducir alerta de velocidad:', e);
-    }
-  }, [stopSpeedAlert]);
 
   useEffect(() => {
     const handleSettingsUpdate = (e: any) => {
@@ -624,7 +677,7 @@ export default function RequestPage() {
         const data = await response.json();
         if (!isComponentMounted) return;
 
-        const datos = data.datosDevice;
+        const datos: DeviceList[] = data.datosDevice.map(conVelocidadCan);
         setMarkersLoaded(true);
         setDeviceList(
           username === 'movilbus'
@@ -671,45 +724,32 @@ export default function RequestPage() {
 
               // Un solo aviso por unidad: el servidor también puede mandarlo por SignalR
               const alertCfg = getAlertSoundConfig('deviceOverspeed');
+              const plate = device.deviceId.toUpperCase();
               const firstNotice =
                 alertCfg.enabled &&
-                claimOnce(`overspeed|${device.deviceId.toUpperCase()}`, OVERSPEED_NOTIFY_WINDOW_MS);
-              if (firstNotice && !alertCfg.muteAll) {
-                playSpeedAlert();
-              }
+                claimOnce(`overspeed|${plate}`, OVERSPEED_NOTIFY_WINDOW_MS);
 
               // Con la alerta desactivada en Configuración no hay aviso en pantalla
-              if (firstNotice && alertCfg.popup) {
+              if (firstNotice) {
                 const peruTime = new Date(
                   device.lastGPSTimestamp * 1000,
-                ).toLocaleString('es-PE', {
-                  timeZone: 'America/Lima',
-                  year: 'numeric',
-                  month: '2-digit',
-                  day: '2-digit',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                  hour12: false,
-                });
+                ).toLocaleTimeString('es-PE', { timeZone: 'America/Lima' });
 
-                toast.error(
-                  `Alerta de velocidad: Unidad ${device.deviceId.toUpperCase()} - ${Math.round(device.lastValidSpeed)} km/h (Límite: ${speedLimit} km/h) · ${peruTime}`,
-                  {
-                    duration: alertCfg.loop ? Infinity : 8000,
-                    action: {
-                      label: 'OK',
-                      onClick: () => {
-                        activeAlerts.current[deviceKey] = false;
-                        stopSpeedAlert();
+                // Mismo aviso (color, posición y sonido) que las alertas en tiempo real
+                notifyAlert({
+                  id: overspeedAlertId(deviceKey),
+                  eventKey: 'deviceOverspeed',
+                  title: `${plate} · Exceso de velocidad`,
+                  description: `Hora: ${peruTime} · ${Math.round(device.lastValidSpeed)} km/h (límite ${speedLimit} km/h)`,
+                  severity: 'warning',
+                  onOk: () => {
+                    activeAlerts.current[deviceKey] = false;
 
-                        alertTimeouts.current[deviceKey] = setTimeout(() => {
-                          delete alertTimeouts.current[deviceKey];
-                        }, 300000);
-                      },
-                    },
+                    alertTimeouts.current[deviceKey] = setTimeout(() => {
+                      delete alertTimeouts.current[deviceKey];
+                    }, 300000);
                   },
-                );
+                });
               } else {
                 alertTimeouts.current[deviceKey] = setTimeout(() => {
                   delete alertTimeouts.current[deviceKey];
@@ -719,7 +759,7 @@ export default function RequestPage() {
           } else {
             if (activeAlerts.current[deviceKey]) {
               activeAlerts.current[deviceKey] = false;
-              stopSpeedAlert();
+              stopSpeedAlert(deviceKey);
             }
 
             if (alertTimeouts.current[deviceKey]) {
@@ -1094,6 +1134,7 @@ export default function RequestPage() {
       const safeDeviceId = sanitize(device.deviceId);
       const safeDireccion = sanitize(device.direccion);
       const isFollowed = device.deviceId === followedDeviceIdRef.current;
+      const km = kilometrajePopup(device);
 
       return `
             <div class="${colorScheme.popup2.bgColor} ${colorScheme.popup2.textColor} pv2-popup border ${colorScheme.popup2.borderColor}" id="content2-${safeDeviceId}" style="--pv2-tint: ${extractColor(colorScheme.popup2.bgColor, '#1f2937')};">
@@ -1108,6 +1149,7 @@ export default function RequestPage() {
                     </span>
                     <span class="pv2-online-text">Online</span>
                   </div>
+                  ${tieneTelemetria(device) ? '' : `
                   <span class="pv2-divider"></span>
                   <button
                     type="button"
@@ -1120,7 +1162,7 @@ export default function RequestPage() {
                       <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
                       <circle cx="12" cy="13" r="3"/>
                     </svg>
-                  </button>
+                  </button>`}
                 </div>
 
                 <div class="pv2-body">
@@ -1139,11 +1181,12 @@ export default function RequestPage() {
                       <span class="pv2-stat-label">Estado</span>
                       <span class="pv2-stat-value state-value">${getEstado(device.lastValidSpeed)}</span>
                     </div>
-                    <div class="pv2-stat">
+                    <div class="pv2-stat"${km.tablero ? ' title="Odómetro del tablero del vehículo (CAN)"' : ''}>
                       <span class="pv2-stat-label">Kilometraje</span>
-                      <span class="pv2-stat-value"><span class="odometer-value">${formatOdometerKm(device.lastOdometerKM)}</span><span class="pv2-stat-unit">km</span></span>
+                      <span class="pv2-stat-value"><span class="odometer-value">${formatOdometerKm(km.km)}</span><span class="pv2-stat-unit">km</span></span>
                     </div>
                   </div>
+
 
                   <div class="pv2-report">
                     <span class="pv2-report-heading">Último reporte</span>
@@ -1177,6 +1220,7 @@ export default function RequestPage() {
                         <path d="M12 22V12"/>
                       </svg>
                     </a>
+
 
                     <a href="" class="share-link pv2-btn-icon" title="Compartir" data-device-id="${safeDeviceId}">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1271,15 +1315,8 @@ export default function RequestPage() {
         if (willOpen) {
           closeOtherDetailPopups(markersDataRef.current, device.deviceId, (id) => onDetailPopupClosedRef.current(id));
           popup2.setMap(map);
-          if (followPreferenceRef.current) {
-            followedDeviceIdRef.current = device.deviceId;
-            setFollowedDeviceId(device.deviceId);
-            updateCameraButtonStates(device.deviceId);
-          } else {
-            followedDeviceIdRef.current = null;
-            setFollowedDeviceId(null);
-            updateCameraButtonStates(null);
-          }
+          sincronizarPanelTelemetria(device.deviceId);
+          syncCameraWithSelection(device.deviceId);
         } else {
           popup2.setMap(null);
           onDetailPopupClosedRef.current(device.deviceId);
@@ -1315,6 +1352,7 @@ export default function RequestPage() {
       getOptimizedPopupContent,
       updateCameraButtonStates,
       clustering,
+      syncCameraWithSelection,
     ],
   );
 
@@ -1455,7 +1493,7 @@ export default function RequestPage() {
           stateElement.textContent = getEstado(device.lastValidSpeed);
         const odometerElement = popupElement.querySelector('.odometer-value');
         if (odometerElement)
-          odometerElement.textContent = formatOdometerKm(device.lastOdometerKM);
+          odometerElement.textContent = formatOdometerKm(kilometrajePopup(device).km);
         if (directionElement)
           directionElement.textContent = getDireccion(device.lastValidHeading);
         if (locationElement) locationElement.textContent = device.direccion;
@@ -1540,24 +1578,13 @@ export default function RequestPage() {
         setFollowedDeviceId(null);
         updateCameraButtonStates(null);
       } else {
-        if (!followPreferenceRef.current) {
-          toast.info('La cámara fija está desactivada', {
-            description: 'Actívala con "Seguir unidad seleccionada (cámara fija)" en Configuración → Preferencias.',
-            duration: 8000,
-            action: {
-              label: 'Abrir Preferencias',
-              onClick: () =>
-                window.dispatchEvent(
-                  new CustomEvent('trackvel:open-settings', { detail: { section: 'preferencias' } }),
-                ),
-            },
-          });
-          return;
-        }
-
+        // El botón siempre abre la cámara de la unidad
         followedDeviceIdRef.current = deviceId;
         setFollowedDeviceId(deviceId);
         updateCameraButtonStates(deviceId);
+
+        // Sin "Seguir unidad seleccionada" solo se muestra la cámara: el mapa no se mueve
+        if (!followPreferenceRef.current) return;
 
         const target = deviceList.find((d) => d.deviceId === deviceId);
         if (target && mapRef.current) {
@@ -1677,24 +1704,17 @@ export default function RequestPage() {
         const deviceID = targetDevice?.deviceId;
 
         if (deviceID) {
+          sincronizarPanelTelemetria(deviceID);
           if (markersDataRef.current[deviceID]) {
             closeOtherDetailPopups(markersDataRef.current, deviceID, (id) => onDetailPopupClosedRef.current(id));
             markersDataRef.current[deviceID].popup2.setMap(mapRef.current);
           }
 
-          if (followPreferenceRef.current) {
-            followedDeviceIdRef.current = deviceID;
-            setFollowedDeviceId(deviceID);
-            updateCameraButtonStates(deviceID);
-          } else {
-            followedDeviceIdRef.current = null;
-            setFollowedDeviceId(null);
-            updateCameraButtonStates(null);
-          }
+          syncCameraWithSelection(deviceID);
         }
       }
     },
-    [deviceList, updateCameraButtonStates],
+    [deviceList, syncCameraWithSelection, sincronizarPanelTelemetria],
   );
 
   useEffect(() => {
@@ -1717,12 +1737,19 @@ export default function RequestPage() {
   }, [mapOnUnmount, clustering]);
 
   const sidebarDeviceList = useMemo(() =>
-    deviceList.map((d) => ({
-      deviceId: d.deviceId,
-      lastValidSpeed: d.lastValidSpeed,
-      lastValidLatitude: d.lastValidLatitude,
-      lastValidLongitude: d.lastValidLongitude,
-    })),
+    deviceList.map((d) => {
+      // Ignición: columna `ignition` (todas las unidades; null = sin ícono).
+      // Combustible: solo si trae attributes (telemetría).
+      const t = tieneTelemetria(d) ? leerTelemetria(d.attributes, d.ignition) : null;
+      return {
+        deviceId: d.deviceId,
+        lastValidSpeed: d.lastValidSpeed,
+        lastValidLatitude: d.lastValidLatitude,
+        lastValidLongitude: d.lastValidLongitude,
+        ignicion: typeof d.ignition === 'boolean' ? d.ignition : undefined,
+        combustiblePct: t?.combustiblePct,
+      };
+    }),
     [deviceList],
   );
 
@@ -1731,13 +1758,26 @@ export default function RequestPage() {
     [deviceList, followedDeviceId],
   );
 
+  // Se lee de deviceList para que el panel se actualice con cada consulta de la API
+  const telemetriaDevice = useMemo(() => {
+    if (!telemetriaDeviceId) return null;
+    const d = deviceList.find((x) => x.deviceId === telemetriaDeviceId);
+    return d && tieneTelemetria(d) ? d : null;
+  }, [deviceList, telemetriaDeviceId]);
+
+  const hayNovedades = useMemo(() => getActiveAnnouncements().length > 0, []);
+
   if (!isLoaded) {
     return <Loader />;
   }
 
+  // Las unidades con telemetría no usan el visor flotante: su cámara va siempre dentro de su panel
+  const unidadEnVisor = followedDevice && !tieneTelemetria(followedDevice) ? followedDevice : null;
+
   return (
     <>
-      <Toaster richColors position="top-center" />
+      {/* Avisos arriba a la izquierda, sobre el panel de unidades (nunca centrados) */}
+      <Toaster richColors position="top-left" toastOptions={{ className: VELSAT_TOAST_CLASS }} />
 
       <div className="relative">
         {!markersLoaded && (
@@ -1759,6 +1799,7 @@ export default function RequestPage() {
         centerUnit={centerUnit}
         onFilteredIdsChange={setFilteredIdsFromSidebar}
         sharedDeviceList={sidebarDeviceList}
+        mostrarTelemetria
       />
 
       <ExpiryAlerts />
@@ -1769,9 +1810,28 @@ export default function RequestPage() {
         onClose={closeShareDrawer}
       />
 
-      {followedDevice && (
+      {telemetriaDevice && (
+        <TelemetriaPanel
+          device={{
+            deviceId: telemetriaDevice.deviceId,
+            attributes: telemetriaDevice.attributes as Record<string, unknown>,
+            lastGPSTimestamp: telemetriaDevice.lastGPSTimestamp,
+            ignition: telemetriaDevice.ignition,
+            lastValidSpeed: telemetriaDevice.lastValidSpeed,
+            direccion: telemetriaDevice.direccion,
+          }}
+          username={session?.user?.username || ''}
+          // Siempre, sin depender de la preferencia "Seguir unidad seleccionada (cámara fija)"
+          camara={<FollowUnitCamera embedded device={telemetriaDevice} />}
+          // Deja libre el visor de otra unidad (abajo a la derecha) o, si hay novedades vigentes, su botón
+          rightOffset={unidadEnVisor ? 340 : hayNovedades ? 92 : 12}
+          onClose={() => setTelemetriaDeviceId(null)}
+        />
+      )}
+
+      {unidadEnVisor && (
         <FollowUnitCamera
-          device={followedDevice}
+          device={unidadEnVisor}
           isMinimized={isCameraMinimized}
           onToggleMinimize={() => setIsCameraMinimized((prev) => !prev)}
           pinned={cameraPinned}

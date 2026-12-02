@@ -27,6 +27,7 @@ import {
 import { Pasajero, Grupo } from './types';
 import { Spinner } from '@nextui-org/react';
 import { toast } from 'sonner';
+import { velsatToast } from '@/app/components/settings/velsatToast';
 import FooterTablaList, {
   type Conductor,
   type Unidad,
@@ -194,7 +195,7 @@ export const TablaList = forwardRef<TablaListRef>((props, ref) => {
   const handleGuardar = async () => {
     try {
       if (grupos.length === 0) {
-        alert('No hay grupos para guardar');
+        velsatToast.warning('No hay grupos para guardar');
         return;
       }
 
@@ -210,7 +211,7 @@ export const TablaList = forwardRef<TablaListRef>((props, ref) => {
 
   const abrirModalPublicar = () => {
     if (grupos.length === 0) {
-      alert('No hay grupos para publicar');
+      velsatToast.warning('No hay grupos para publicar');
       return;
     }
     setConfirmacionPublicar(true);
@@ -588,7 +589,7 @@ setYaAutoGuardado(false);
     );
 
     if (pasajerosAMover.length === 0) {
-      alert('Selecciona al menos un pasajero para mover');
+      velsatToast.warning('Selecciona al menos un pasajero para mover');
       return;
     }
 
