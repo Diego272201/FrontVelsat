@@ -615,14 +615,17 @@ const Tollbar: React.FC = () => {
     'talma',
     'aloremisse',
   ];
-  const VIEWERS = ['mitsubishi', 'b4t125', 'grupohy', 'INTERPROVINCIALMOVIL', 'movilbusmanto'];
+  const VIEWERS = ['mitsubishi', 'b4t125', 'grupohy', 'INTERPROVINCIALMOVIL', 'movilbusmanto', 'huaron'];
   const isTalmav = useMemo(
     () => TALMAV_LIKE_USERS.includes(username),
     [username],
   );
   const isMovilbus = useMemo(() => username === 'movilbus', [username]);
   const isTransvios = useMemo(() => username === 'transvios', [username]);
-  const isView = useMemo(() => VIEWERS.includes(username), [username]);
+  const isView = useMemo(
+    () => VIEWERS.some((v) => v.toLowerCase() === (username ?? '').toLowerCase()),
+    [username],
+  );
 
   useEffect(() => {
     const storedUsername = localStorage.getItem('currentUser');
@@ -1337,21 +1340,6 @@ const Tollbar: React.FC = () => {
                 openMenus.reportes,
                 () => toggleMenu('reportes'),
               )}
-
-              {showGeofences && (
-                <li className="group relative">
-                  <Link
-                    href="/trackvelnew/geocercas"
-                    title="Geocercas"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex h-[36px] items-center bg-black/10 px-1.5 text-[12.3px] font-medium text-white transition-all duration-200 hover:bg-[#ebf2fa] hover:text-slate-900 hover:shadow-md"
-                  >
-                    <span>Geocercas</span>
-                  </Link>
-                </li>
-              )}
-
 
               <div className="ml-auto flex items-center">
                 {showGeofences && (

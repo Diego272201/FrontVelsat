@@ -6,7 +6,7 @@ import { EstadoServicio, RutaVista, Servicio } from './types';
 import {
   ESTADO_SERVICIO_CLASE,
   ESTADO_SERVICIO_LABEL,
-  ordenarServicios,
+  ordenarServiciosPorRuta,
   sumarMinutos,
   textoSobre,
 } from './utils';
@@ -135,7 +135,7 @@ const PanelServicios: React.FC<PanelServiciosProps> = ({
   }, [servicios]);
 
   const lista = useMemo(
-    () => ordenarServicios(filtro === 'TODOS' ? servicios : servicios.filter((s) => s.estado === filtro)),
+    () => ordenarServiciosPorRuta(filtro === 'TODOS' ? servicios : servicios.filter((s) => s.estado === filtro)),
     [servicios, filtro],
   );
 
