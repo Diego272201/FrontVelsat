@@ -34,7 +34,6 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     "app/lib/placeholder-data.js",
-    "scripts/seed.js",
     "app/context/ReportProvider.jsx",
     ".next/dev/types/**/*.ts"
   ],
