@@ -469,7 +469,7 @@ export default function RequestPage() {
           iconSize: [0, 0],
           iconAnchor: [0, 0],
           html: `
-            <div style="position:absolute;transform:translate(-50%,calc(-100% - 14px));display:flex;flex-direction:column;align-items:center;">
+            <div style="position:absolute;transform:translate(-50%,calc(-100% - 41px));display:flex;flex-direction:column;align-items:center;">
               <div class="custom-popup1-font" style="background-color:${PLATE_BG};color:${PLATE_TEXT};border:1px solid ${PLATE_BG};padding:6px 8px;white-space:nowrap;">${safeId}</div>
               <div style="width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid ${PLATE_BG};"></div>
             </div>`,
@@ -485,9 +485,9 @@ export default function RequestPage() {
         minWidth: 288,
         maxWidth: 320,
         // Leaflet ya separa el popup 20px del punto (margin-bottom de
-        // .leaflet-popup); con +8 el borde inferior queda ~12px sobre el
-        // vehículo y tapa por completo la placa, como en trackvelnew.
-        offset: [0, 8],
+        // .leaflet-popup); con -21 el borde inferior queda 41px sobre el punto,
+        // casi como en trackvelnew: libra el vehículo y tapa la placa.
+        offset: [0, -21],
         className: 'transparent-popup',
       })
         .setLatLng(position)

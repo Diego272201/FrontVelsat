@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MapPin, Truck, Home } from 'lucide-react';
+import { MapPin, ChevronDown } from 'lucide-react';
 
 const options = [
   'Todas',
@@ -26,62 +26,43 @@ export default function SelectSidebar({
     onRutaChange(value);
   };
 
+  // Resaltado solo cuando hay una ruta concreta filtrando la lista
+  const isFiltering = selected !== '' && selected !== 'Todas';
+
   return (
-    <div className="mx-auto mt-1">
-      <label className="mb-2 block text-sm font-medium text-gray-700">
-        Seleccionar Ruta
-      </label>
-      <div className="relative">
-        {/* Icono con lucide-react */}
-        <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
-          <MapPin className="h-4 w-4 text-gray-400" />
-        </div>
+    <div className="relative mx-1.5 mt-1.5 mb-1.5 flex w-[calc(100%-12px)] items-center">
+      <MapPin
+        className={`pointer-events-none absolute left-[11px] h-[15px] w-[15px] ${
+          isFiltering ? 'text-[#113EB9]' : 'text-slate-400'
+        }`}
+      />
 
-        <select
-          value={selected}
-          onChange={handleChange}
-          className="w-full appearance-none border  border-gray-300 bg-white py-2 pl-10 pr-5 text-sm capitalize text-gray-900 shadow-sm transition-all duration-200 ease-in-out hover:border-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-        >
-          <option
-            value=""
-            disabled
-            className="bg-gray-500 font-medium text-gray-50"
-          >
-            Seleccione una ruta
+      <select
+        value={selected}
+        onChange={handleChange}
+        aria-label="Filtrar por ruta"
+        className={`h-8 w-full cursor-pointer appearance-none truncate rounded-md border bg-none py-0 pl-8 pr-8 text-[13px] font-medium shadow-sm outline-none transition-colors focus:border-[#113EB9] focus:ring-2 focus:ring-[#113EB9]/20 ${
+          isFiltering
+            ? 'border-[#113EB9] bg-[#eff4fe] text-[#113EB9]'
+            : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+        }`}
+      >
+        <option value="" disabled>
+          Seleccionar ruta
+        </option>
+
+        {options.map((opt) => (
+          <option key={opt} value={opt} className="bg-white text-slate-700">
+            {opt === 'Todas' ? 'TODAS LAS RUTAS' : opt}
           </option>
+        ))}
+      </select>
 
-          {options.map((opt, index) => (
-            <option
-              key={opt}
-              value={opt}
-              className={`px-1 py-2 hover:bg-blue-50  ${
-                opt === 'Todas'
-                  ? 'bg-blue-50 font-semibold  text-blue-600'
-                  : 'text-gray-700'
-              }`}
-            >
-              {opt === 'Todas' ? 'TODAS LAS RUTAS' : `${opt}`}
-            </option>
-          ))}
-        </select>
-
-        {/* Icono de flecha con lucide-react */}
-        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-          <svg
-            className="h-4 w-4 text-gray-400 transition-colors duration-200"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M19 9l-7 7-7-7"
-            />
-          </svg>
-        </div>
-      </div>
+      <ChevronDown
+        className={`pointer-events-none absolute right-2.5 h-4 w-4 ${
+          isFiltering ? 'text-[#113EB9]' : 'text-slate-400'
+        }`}
+      />
     </div>
   );
 }

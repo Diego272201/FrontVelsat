@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import {
+  ChartColumn,
   FileText,
   Fuel,
   IdCard,
@@ -11,6 +12,7 @@ import {
   Leaf,
   PanelLeftClose,
   PanelLeftOpen,
+  Route,
   Trophy,
   Truck,
   Wrench,
@@ -23,10 +25,12 @@ import Unidades from './sections/Unidades';
 import Combustible from './sections/Combustible';
 import Conductores from './sections/Conductores';
 import Eventos from './sections/Eventos';
+import Viajes from './sections/Viajes';
 import Mantenimiento from './sections/Mantenimiento';
 import Reportes from './sections/Reportes';
 import GestionConductores from './sections/GestionConductores';
 import ConduccionEficiente from './sections/ConduccionEficiente';
+import GraficosContent from './graficos/GraficosContent';
 import { Toaster } from 'sonner';
 
 export type Seccion =
@@ -35,6 +39,8 @@ export type Seccion =
   | 'combustible'
   | 'puntaje'
   | 'eficiencia'
+  | 'graficos'
+  | 'viajes'
   | 'conductores'
   | 'eventos'
   | 'mantenimiento'
@@ -56,12 +62,20 @@ const NAV: { grupo: string; items: NavItem[] }[] = [
     ],
   },
   {
+    // Reportes de una unidad en un rango de fechas: mismos filtros (unidad con telemetría, desde, hasta)
+    grupo: 'Reportes por unidad',
+    items: [
+      { id: 'graficos', label: 'Gráficos', icon: ChartColumn, desc: 'Velocidad, recorrido, combustible, ignición, paradas y kilometraje por unidad con telemetría' },
+      { id: 'viajes', label: 'Viajes', icon: Route, desc: 'Cada viaje de la unidad: salida, llegada, kilometraje, duración y paradas' },
+      { id: 'eventos', label: 'Eventos', icon: Gauge, desc: 'Frenadas, aceleraciones, giros, excesos y demás eventos de cada unidad' },
+    ],
+  },
+  {
     grupo: 'Análisis',
     items: [
       { id: 'combustible', label: 'Combustible', icon: Fuel, desc: 'Consumo, rendimiento, cargas y descargas' },
       { id: 'puntaje', label: 'Puntaje de conductores', icon: Trophy, desc: 'Ranking y hábitos de manejo' },
       { id: 'eficiencia', label: 'Conducción eficiente', icon: Leaf, desc: 'Evaluación del manejo por conductor y vehículo' },
-      { id: 'eventos', label: 'Eventos de conducción', icon: Gauge, desc: 'Frenadas, aceleraciones, excesos' },
       { id: 'mantenimiento', label: 'Mantenimiento y fallas', icon: Wrench, desc: 'Códigos DTC y plan por kilometraje' },
     ],
   },
@@ -224,7 +238,9 @@ export default function TelemetriaView() {
           {seccion === 'puntaje' && <Conductores />}
           {seccion === 'conductores' && <GestionConductores />}
           {seccion === 'eficiencia' && <ConduccionEficiente />}
+          {seccion === 'graficos' && <GraficosContent />}
           {seccion === 'eventos' && <Eventos />}
+          {seccion === 'viajes' && <Viajes />}
           {seccion === 'mantenimiento' && <Mantenimiento />}
           {seccion === 'reportes' && <Reportes />}
         </main>

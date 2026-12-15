@@ -6,7 +6,9 @@ import {
   DataZoomComponent,
   GridComponent,
   LegendComponent,
+  MarkAreaComponent,
   MarkLineComponent,
+  MarkPointComponent,
   ToolboxComponent,
   TooltipComponent,
   VisualMapComponent,
@@ -21,13 +23,46 @@ echarts.use([
   TooltipComponent,
   DataZoomComponent,
   ToolboxComponent,
+  MarkAreaComponent,
   MarkLineComponent,
+  MarkPointComponent,
   VisualMapComponent,
   LegendComponent,
   CanvasRenderer,
 ]);
 
 export const TIME_GROUP = 'graficos-tiempo';
+
+/*
+ * Gráficos del mismo grupo comparten el zoom (rueda, arrastre, ventana de arriba y "ver todo"),
+ * pero no el tooltip: echarts.connect sincroniza ambos, así que el zoom se replica a mano.
+ */
+const grupos = new Map<string, Set<echarts.ECharts>>();
+const EVENTOS_SINCRONIZADOS: [evento: string, accion: string][] = [
+  ['datazoom', 'dataZoom'],
+  ['restore', 'restore'],
+];
+
+function unirAlGrupo(group: string, chart: echarts.ECharts) {
+  const miembros = grupos.get(group) ?? new Set<echarts.ECharts>();
+  grupos.set(group, miembros);
+  miembros.add(chart);
+
+  EVENTOS_SINCRONIZADOS.forEach(([evento, accion]) => {
+    chart.on(evento, (e: any) => {
+      const payload = { ...e, type: accion };
+      miembros.forEach((otro) => {
+        // silent: el gráfico que recibe el zoom no lo vuelve a reenviar
+        if (otro !== chart && !otro.isDisposed()) otro.dispatchAction(payload, { silent: true });
+      });
+    });
+  });
+
+  return () => {
+    miembros.delete(chart);
+    if (!miembros.size) grupos.delete(group);
+  };
+}
 
 interface EChartProps {
   option: echarts.EChartsCoreOption;
@@ -52,10 +87,7 @@ export default function EChart({ option, height, group, brushZoom }: EChartProps
 
     const chart = echarts.init(container, undefined, { renderer: 'canvas' });
     chartRef.current = chart;
-    if (group) {
-      chart.group = group;
-      echarts.connect(group);
-    }
+    const salirDelGrupo = group ? unirAlGrupo(group, chart) : undefined;
 
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(container);
@@ -63,6 +95,7 @@ export default function EChart({ option, height, group, brushZoom }: EChartProps
     return () => {
       container.removeEventListener('wheel', passWheelToPage, { capture: true });
       observer.disconnect();
+      salirDelGrupo?.();
       chart.dispose();
       chartRef.current = null;
     };

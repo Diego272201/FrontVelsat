@@ -200,12 +200,6 @@ const MENU_CONFIG: Record<string, MenuConfig> = {
         modalType: 'reporteEventos',
         sedapalOnly: true,
       },
-      {
-        id: 'graficos',
-        title: 'Gráficos',
-        icon: 'chart',
-        href: '/trackvelnew/estadistica/graficos',
-      },
     ],
   },
 
@@ -1265,8 +1259,7 @@ const Tollbar: React.FC = () => {
                 </li>
               )}
 
-              {/* Telemetría: oculto hasta que se habilite para los clientes */}
-              {/* {renderDropdownMenu(MENU_CONFIG.TELEMETRIA, false, () => {})} */}
+              {renderDropdownMenu(MENU_CONFIG.TELEMETRIA, false, () => {})}
 
               {/* ← NUEVO: Rastreo Móvil para movilbus */}
               {renderDropdownMenu(
@@ -1724,8 +1717,7 @@ const Tollbar: React.FC = () => {
               </Link>
             )}
 
-            {/* Telemetría: oculto hasta que se habilite para los clientes */}
-            {/* {renderSidebarMenu(MENU_CONFIG.TELEMETRIA, false, () => {})} */}
+            {renderSidebarMenu(MENU_CONFIG.TELEMETRIA, false, () => {})}
 
             {/* ← NUEVO: Rastreo Móvil para movilbus */}
             {renderSidebarMenu(MENU_CONFIG.RASTREO_MOVILBUS, false, () => {})}

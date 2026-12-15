@@ -394,3 +394,40 @@ label[id^='label'] {
   color: #111827;
   font-weight: 500;
 }
+
+/* ==========================================================================
+   Panel de unidades con altura según su contenido (solo Sidebar de escritorio)
+   ========================================================================== */
+.desplegable.desplegable-auto {
+  /* Apoyado en el borde inferior: con pocas unidades crece hacia arriba
+     y con muchas llega hasta el 20% superior, como antes */
+  top: auto;
+  bottom: 0;
+  height: auto;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+}
+
+/* Oculto no debe asomar la sombra por el borde de la pantalla */
+#oculta:checked ~ .desplegable.desplegable-auto {
+  box-shadow: none;
+}
+
+.desplegable-auto .menu {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+/* Cabecera, buscador, filtros y títulos quedan fijos; solo la lista se desplaza */
+.desplegable-auto .menu > * {
+  flex-shrink: 0;
+}
+
+.desplegable-auto .menu > .sb2-list {
+  flex-shrink: 1;
+  /* Espacio blanco bajo la última fila para que no quede pegada al borde */
+  padding-bottom: 10px;
+}

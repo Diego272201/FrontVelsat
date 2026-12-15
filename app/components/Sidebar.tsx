@@ -305,7 +305,7 @@ const filteredUnidades = useMemo(() => {
         defaultChecked={!showDropdown}
       />
 
-      <div className="desplegable bg-white" style={{ width: '300px' }}>
+      <div className="desplegable desplegable-auto bg-white" style={{ width: '300px' }}>
         <label
           className="previos"
           htmlFor="muestra"
@@ -391,9 +391,7 @@ const filteredUnidades = useMemo(() => {
           </div>
 
           {username === 'sedapal' && (
-            <div className="search">
-              <SelectSidebar onRutaChange={setRutaSeleccionada} />
-            </div>
+            <SelectSidebar onRutaChange={setRutaSeleccionada} />
           )}
 
           <div className="sb2-colhead">
@@ -401,9 +399,9 @@ const filteredUnidades = useMemo(() => {
             <span>Vel</span>
           </div>
 
-          <div className="unidadesScroll sb2-list flex-1 min-h-0 overflow-y-auto">
+          <div className="unidadesScroll sb2-list min-h-0 overflow-y-auto">
             {idLoading ? (
-              <div className="h-[400px] flex items-center justify-center w-full">
+              <div className="h-24 flex items-center justify-center w-full">
                 <Spinner />
               </div>
             ) : filteredUnidades.length === 0 ? (

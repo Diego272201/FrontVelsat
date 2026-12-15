@@ -1,7 +1,5 @@
 'use client';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
-import axios from 'axios';
 import { useSession } from 'next-auth/react';
 import {
   Activity,
@@ -9,18 +7,26 @@ import {
   BarChart3,
   ChevronDown,
   FileText,
+  Fuel,
   Gauge,
-  Loader2,
   MapPin,
   OctagonPause,
+  Power,
   RotateCcw,
 } from 'lucide-react';
 import { useApi } from '@/context/ApiContext';
-import { getDeviceListUrlSelect } from '@/app/components/urlsApi/urlApi';
 import EChart, { TIME_GROUP } from './EChart';
+import { ChartCard, FilterField, Preset, PRESETS, presetRange, Slot, useSlot, useUnidadesTelemetria } from './compartido';
 import {
+  EMPTY_FUEL,
+  EMPTY_IGNITION,
+  fetchFuel,
+  fetchIgnition,
   fetchGeneral,
   fetchKilometers,
+  FuelReport,
+  IgnitionReport,
+  ReportNotAvailableError,
   fetchRoute,
   fetchSpeed,
   fetchStops,
@@ -32,7 +38,17 @@ import {
 } from './data';
 import {
   formatMinutes,
+  FUEL_CONSUMED_COLOR,
+  FUEL_DROP_COLOR,
+  FUEL_LEVEL_COLOR,
+  FUEL_REFILL_COLOR,
+  FUEL_RESERVE_PCT,
+  fuelOption,
+  formatSeconds,
   generalOption,
+  IGNITION_COLORS,
+  IGNITION_LABELS,
+  ignitionOption,
   kilometersOption,
   navigatorOption,
   routeOption,
@@ -40,42 +56,21 @@ import {
   speedOption,
   stopsOption,
   TimeRange,
+  toGallons,
+  Vista,
 } from './options';
 
 const MAX_DAYS = 11;
 const FONT = "'IBM Plex Sans', 'Segoe UI', sans-serif";
 
-type Status = 'idle' | 'loading' | 'ready' | 'error';
-interface Slot<T> {
-  status: Status;
-  data: T;
-}
-
-const pad = (n: number) => String(n).padStart(2, '0');
-const toInputValue = (d: Date) =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-
-type Preset = 'hoy' | 'ayer' | '3d' | '7d';
-
-function presetRange(preset: Preset) {
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (preset === 'ayer') {
-    const start = new Date(startOfToday.getTime() - 86400000);
-    return { start: toInputValue(start), end: toInputValue(new Date(startOfToday.getTime() - 60000)) };
-  }
-  const days = preset === '3d' ? 2 : preset === '7d' ? 6 : 0;
-  return {
-    start: toInputValue(new Date(startOfToday.getTime() - days * 86400000)),
-    end: toInputValue(now),
-  };
-}
-
-const idle = <T,>(data: T): Slot<T> => ({ status: 'idle', data });
-
-function useSlot<T>(initial: T) {
-  return useState<Slot<T>>(idle(initial));
-}
+// Tramo visible: al generar se ve todo el rango; los tramos cortos sirven para ver la velocidad minuto a minuto
+type Ventana = '30m' | '1h' | '3h' | 'todo';
+const VENTANAS: [Ventana, string, number][] = [
+  ['30m', '30 min', 30],
+  ['1h', '1 h', 60],
+  ['3h', '3 h', 180],
+  ['todo', 'Todo', 0],
+];
 
 const formatKm = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 1 });
 
@@ -85,7 +80,6 @@ export default function GraficosContent() {
   const username = session?.user?.username ?? '';
 
   const initial = useMemo(() => presetRange('hoy'), []);
-  const [units, setUnits] = useState<string[]>([]);
   const [unit, setUnit] = useState('');
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
@@ -93,26 +87,22 @@ export default function GraficosContent() {
   const [limit, setLimit] = useState(100);
   const [formError, setFormError] = useState('');
   const [query, setQuery] = useState<{ unit: string; range: TimeRange } | null>(null);
+  const [ventanaSel, setVentanaSel] = useState<Ventana>('todo');
 
   const [speed, setSpeed] = useSlot<SpeedPoint[]>([]);
   const [general, setGeneral] = useSlot<GeneralPoint[]>([]);
   const [route, setRoute] = useSlot<RoutePoint[]>([]);
   const [stops, setStops] = useSlot<StopItem[]>([]);
   const [kms, setKms] = useSlot<KmItem[]>([]);
+  const [fuel, setFuel] = useSlot<FuelReport>(EMPTY_FUEL);
+  const [ignition, setIgnition] = useSlot<IgnitionReport>(EMPTY_IGNITION);
+  const [ignitionError, setIgnitionError] = useState('');
 
+  const { units, status: unitsStatus } = useUnidadesTelemetria(baseUrl, username);
+  // Al llegar la lista, se elige la primera unidad
   useEffect(() => {
-    if (!baseUrl || !username) return;
-    axios
-      .get(getDeviceListUrlSelect(baseUrl, username))
-      .then(({ data }) => {
-        const ids: string[] = (Array.isArray(data) ? data : [])
-          .map((d: { deviceId?: string }) => d.deviceId ?? '')
-          .filter(Boolean)
-          .sort((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }));
-        setUnits(ids);
-      })
-      .catch(() => setUnits([]));
-  }, [baseUrl, username]);
+    setUnit((u) => u || units[0] || '');
+  }, [units]);
 
   const matchedUnit = useMemo(
     () => units.find((u) => u.toLowerCase() === unit.trim().toLowerCase()) ?? '',
@@ -141,6 +131,7 @@ export default function GraficosContent() {
     }
 
     setQuery({ unit: matchedUnit, range: { min: s, max: e } });
+    setVentanaSel('todo');
 
     const run = <T,>(
       setter: React.Dispatch<React.SetStateAction<Slot<T>>>,
@@ -157,8 +148,20 @@ export default function GraficosContent() {
     run(setGeneral, [], () => fetchGeneral(baseUrl, start, end, matchedUnit, username));
     run(setRoute, [], () => fetchRoute(baseUrl, start, end, matchedUnit, username));
     run(setStops, [], () => fetchStops(baseUrl, start, end, matchedUnit, username));
-    run(setKms, [], () => fetchKilometers(baseUrl, start, end, username));
-  }, [matchedUnit, start, end, baseUrl, username, setSpeed, setGeneral, setRoute, setStops, setKms]);
+    run(setFuel, EMPTY_FUEL, () => fetchFuel(baseUrl, start, end, matchedUnit, username));
+    setIgnitionError('');
+    run(setIgnition, EMPTY_IGNITION, () =>
+      fetchIgnition(baseUrl, start, end, matchedUnit, username).catch((err) => {
+        if (err instanceof ReportNotAvailableError) setIgnitionError('El reporte de ignición aún no está disponible en el servidor');
+        throw err;
+      }),
+    );
+    // El ranking de kilometraje compara solo entre unidades con telemetría
+    const conTelemetria = new Set(units.map((u) => u.toLowerCase()));
+    run(setKms, [], () =>
+      fetchKilometers(baseUrl, start, end, username).then((l) => l.filter((k) => conTelemetria.has(k.deviceId.toLowerCase()))),
+    );
+  }, [matchedUnit, start, end, baseUrl, username, units, setSpeed, setGeneral, setRoute, setStops, setFuel, setIgnition, setKms]);
 
   const applyPreset = (preset: Preset) => {
     const r = presetRange(preset);
@@ -175,25 +178,42 @@ export default function GraficosContent() {
     return route.data;
   }, [speed.data, general.data, route.data]);
 
+  const vista = useMemo<Vista | undefined>(() => {
+    const minutos = VENTANAS.find(([v]) => v === ventanaSel)?.[2] ?? 0;
+    if (!range || !minutos || range.max - range.min <= minutos * 60000) return undefined;
+    // Empieza un poco antes del primer movimiento, para no abrir en horas con el bus detenido
+    const primerMovimiento = navigatorPoints.find((p) => p.speed > 0)?.t ?? range.min;
+    const start = Math.max(range.min, Math.min(primerMovimiento - 5 * 60000, range.max - minutos * 60000));
+    return { start, end: start + minutos * 60000 };
+  }, [range, ventanaSel, navigatorPoints]);
+
   const navigatorChart = useMemo(
-    () => (range ? navigatorOption(navigatorPoints, range) : null),
-    [navigatorPoints, range],
+    () => (range ? navigatorOption(navigatorPoints, range, vista) : null),
+    [navigatorPoints, range, vista],
   );
   const speedChart = useMemo(
-    () => (range ? speedOption(speed.data, range, limit) : null),
-    [speed.data, range, limit],
+    () => (range ? speedOption(speed.data, range, limit, vista) : null),
+    [speed.data, range, limit, vista],
   );
   const generalChart = useMemo(
-    () => (range ? generalOption(general.data, range) : null),
-    [general.data, range],
+    () => (range ? generalOption(general.data, range, vista) : null),
+    [general.data, range, vista],
   );
   const routeChart = useMemo(
-    () => (range ? routeOption(route.data, range) : null),
-    [route.data, range],
+    () => (range ? routeOption(route.data, range, vista) : null),
+    [route.data, range, vista],
   );
   const stopsChart = useMemo(
-    () => (range ? stopsOption(stops.data, range) : null),
-    [stops.data, range],
+    () => (range ? stopsOption(stops.data, range, vista) : null),
+    [stops.data, range, vista],
+  );
+  const fuelChart = useMemo(
+    () => (range ? fuelOption(fuel.data.points, fuel.data.events, range, vista) : null),
+    [fuel.data, range, vista],
+  );
+  const ignitionChart = useMemo(
+    () => (range ? ignitionOption(ignition.data.periods, ignition.data.idle, range, vista) : null),
+    [ignition.data, range, vista],
   );
   const kmChart = useMemo(
     () => (query ? kilometersOption(kms.data, query.unit) : null),
@@ -249,6 +269,31 @@ export default function GraficosContent() {
     return { total: d.length, totalMin, longest };
   }, [stops.data]);
 
+  const fuelStats = useMemo(() => {
+    const { points, summary, events } = fuel.data;
+    if (!points.length) return null;
+    const niveles = points.filter((p) => p.level !== null).map((p) => p.level as number);
+    const litros = summary?.liters ?? points[points.length - 1].consumedL;
+    return {
+      litros,
+      kmPerGal: summary?.kmPerGal ?? null,
+      inicio: summary?.startPct ?? niveles[0] ?? null,
+      fin: summary?.endPct ?? niveles[niveles.length - 1] ?? null,
+      recargas: events.filter((e) => e.type === 'recarga').length,
+      caidas: events.filter((e) => e.type === 'caida').length,
+    };
+  }, [fuel.data]);
+
+  const ignitionStats = useMemo(() => {
+    const { summary, periods } = ignition.data;
+    if (summary) return summary;
+    if (!periods.length) return null;
+    // Sin resumen del servidor: se suma de los periodos
+    const sum = (st: string) => periods.filter((p) => p.state === st).reduce((a, p) => a + p.seconds, 0);
+    const timesOn = periods.filter((p, i) => p.state === 'encendido' && periods[i - 1]?.state === 'apagado').length;
+    return { onSec: sum('encendido'), offSec: sum('apagado'), noDataSec: sum('sin_dato'), idleSec: 0, timesOn };
+  }, [ignition.data]);
+
   const kmStats = useMemo(() => {
     const d = kms.data;
     if (!d.length || !query) return null;
@@ -263,45 +308,29 @@ export default function GraficosContent() {
   }, [kms.data, query]);
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[#f0f4f8]" style={{ fontFamily: FONT }}>
-      <header className="flex min-h-[52px] flex-shrink-0 flex-wrap items-stretch bg-[#113EB9] shadow-sm">
-        <div className="flex items-stretch">
-          <div className="flex items-center bg-gradient-to-r from-orange-500 to-red-500 px-4">
-            <Image src="/LogoWeb.png" alt="Velsat" width={44} height={44} className="h-9 w-9 object-contain" priority />
-          </div>
-          <div className="mx-3 h-7 w-[2px] self-center rounded-full bg-white/40" />
-          <div className="flex flex-col justify-center pr-4">
-            <span className="mb-0.5 text-[9.5px] font-bold uppercase leading-none tracking-wider text-blue-200">
-              Flota / Reportes
-            </span>
-            <h1 className="flex items-center gap-1.5 whitespace-nowrap text-[14px] font-bold uppercase leading-none text-white">
-              Gráficos
-              {query && (
-                <>
-                  <span className="font-normal text-white/80">:</span>
-                  <span className="text-[#ffbe0b]">{query.unit.toUpperCase()}</span>
-                </>
-              )}
-            </h1>
-          </div>
-        </div>
-
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 py-2 pl-2 pr-3">
+    <div className="flex flex-col gap-3" style={{ fontFamily: FONT }}>
+      <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
           <FilterField label="Unidad">
             <div className="relative flex items-center">
-              <input
-                list="graficos-unidades"
-                value={unit}
+              <select
+                value={matchedUnit}
                 onChange={(e) => setUnit(e.target.value)}
-                placeholder={units.length ? 'Buscar…' : 'Cargando…'}
-                className="h-full w-[132px] bg-transparent pl-2.5 pr-6 text-[12.5px] font-semibold uppercase text-slate-900 outline-none placeholder:font-normal placeholder:normal-case placeholder:text-slate-400"
-              />
-              <ChevronDown size={14} className="pointer-events-none absolute right-1.5 text-slate-500" />
-              <datalist id="graficos-unidades">
+                disabled={!units.length}
+                className="h-full min-w-[140px] cursor-pointer appearance-none bg-transparent pl-2.5 pr-7 text-[12.5px] font-semibold uppercase text-slate-900 outline-none disabled:cursor-default disabled:text-slate-400"
+              >
+                {!units.length && (
+                  <option value="">
+                    {unitsStatus === 'loading' ? 'Cargando…' : 'Sin unidades'}
+                  </option>
+                )}
                 {units.map((u) => (
-                  <option key={u} value={u.toUpperCase()} />
+                  <option key={u} value={u}>
+                    {u.toUpperCase()}
+                  </option>
                 ))}
-              </datalist>
+              </select>
+              <ChevronDown size={14} className="pointer-events-none absolute right-1.5 text-slate-500" />
             </div>
           </FilterField>
 
@@ -329,15 +358,8 @@ export default function GraficosContent() {
             />
           </FilterField>
 
-          <div className="flex h-8 items-center gap-0.5 rounded-md bg-white/10 p-0.5 ring-1 ring-inset ring-white/25">
-            {(
-              [
-                ['hoy', 'Hoy'],
-                ['ayer', 'Ayer'],
-                ['3d', '3 días'],
-                ['7d', '7 días'],
-              ] as const
-            ).map(([key, label]) => (
+          <div className="flex h-8 items-center gap-0.5 rounded-md bg-slate-100 p-0.5 ring-1 ring-inset ring-slate-200">
+            {PRESETS.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -345,7 +367,7 @@ export default function GraficosContent() {
                 className={`h-full whitespace-nowrap rounded-[4px] px-2.5 text-[12px] font-semibold transition-colors ${
                   activePreset === key
                     ? 'bg-white text-[#113EB9] shadow-sm'
-                    : 'text-white hover:bg-white/15'
+                    : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
                 }`}
               >
                 {label}
@@ -370,38 +392,63 @@ export default function GraficosContent() {
           <button
             type="button"
             onClick={handleGenerate}
-            className="flex h-8 items-center gap-1.5 rounded-md bg-[#FB7B0F] px-3.5 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#e56d09]"
+            disabled={!units.length}
+            className="ml-auto flex h-8 items-center gap-1.5 rounded-md bg-[#FB7B0F] px-3.5 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#e56d09] disabled:opacity-50"
           >
             <BarChart3 size={15} />
             Generar
           </button>
         </div>
-      </header>
 
-      {formError && (
-        <div className="flex flex-shrink-0 items-center gap-1.5 border-b border-red-200 bg-red-50 px-5 py-1.5 text-[12.5px] font-medium text-red-700">
-          <AlertCircle size={14} />
-          {formError}
-        </div>
-      )}
+        {formError && (
+          <div className="flex items-center gap-1.5 border-t border-red-200 bg-red-50 px-4 py-1.5 text-[12.5px] font-medium text-red-700">
+            <AlertCircle size={14} />
+            {formError}
+          </div>
+        )}
+      </section>
 
-      <div className="flex-1 overflow-y-auto py-2">
+      <div>
         {!range ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-slate-500">
+          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-16 text-center text-slate-500 shadow-sm">
             <BarChart3 size={40} className="text-slate-300" />
-            <p className="text-[15px] font-semibold text-slate-600">Elige una unidad y un rango de fechas</p>
-            <p className="text-[13px]">
-              Se cargarán los gráficos de velocidad, reporte general, detalle de recorrido, paradas y kilometraje.
-            </p>
+            {unitsStatus === 'ready' && !units.length ? (
+              <p className="text-[15px] font-semibold text-slate-600">No hay unidades con telemetría en esta cuenta</p>
+            ) : unitsStatus === 'error' ? (
+              <p className="text-[15px] font-semibold text-slate-600">No se pudo cargar la lista de unidades</p>
+            ) : (
+              <>
+                <p className="text-[15px] font-semibold text-slate-600">Elige una unidad con telemetría y un rango de fechas</p>
+                <p className="text-[13px]">
+                  Se cargarán los gráficos de velocidad, reporte general, detalle de recorrido, combustible, ignición, paradas y kilometraje.
+                </p>
+              </>
+            )}
           </div>
         ) : (
-          <div className="flex flex-col gap-2">
-            <div className="border-y border-slate-200 bg-white px-2 pb-1 pt-2">
-              <div className="mb-1 flex items-center justify-between px-3">
+          <div className="flex flex-col gap-3">
+            <div className="rounded-lg border border-slate-200 bg-white px-2 pb-1 pt-2 shadow-sm">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2 px-3">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Rango visible · mueve o ajusta la ventana para hacer zoom en todos los gráficos
+                  Rango visible · mueve o ajusta la ventana para recorrer todos los gráficos
                 </span>
-                <span className="text-[11px] text-slate-400">También puedes arrastrar sobre cualquier gráfico</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-slate-400">Ver de a</span>
+                  <div className="flex h-7 items-center gap-0.5 rounded-md bg-slate-100 p-0.5 ring-1 ring-inset ring-slate-200">
+                    {VENTANAS.map(([v, label]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setVentanaSel(v)}
+                        className={`h-full whitespace-nowrap rounded-[4px] px-2.5 text-[11.5px] font-semibold transition-colors ${
+                          ventanaSel === v ? 'bg-white text-[#113EB9] shadow-sm' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
               {navigatorPoints.length ? (
                 <EChart option={navigatorChart!} height={58} group={TIME_GROUP} />
@@ -478,7 +525,99 @@ export default function GraficosContent() {
               <EChart option={routeChart!} height={300} group={TIME_GROUP} brushZoom />
             </ChartCard>
 
-            <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+            <ChartCard
+              title="Combustible"
+              subtitle="Nivel del tanque y litros consumidos (CAN)"
+              icon={<Fuel size={16} />}
+              status={fuel.status}
+              empty={!fuel.data.points.length}
+              emptyText="Esta unidad no reporta datos de combustible en este rango"
+              stats={
+                fuelStats && [
+                  ['Consumido', `${formatKm(fuelStats.litros)} L · ${toGallons(fuelStats.litros).toFixed(1)} gal`, 'text-[#FB7B0F]'],
+                  ['Rendimiento', fuelStats.kmPerGal !== null ? `${fuelStats.kmPerGal.toFixed(2)} km/gal` : '—'],
+                  [
+                    'Nivel inicio → fin',
+                    fuelStats.inicio !== null && fuelStats.fin !== null ? `${Math.round(fuelStats.inicio)}% → ${Math.round(fuelStats.fin)}%` : '—',
+                    fuelStats.fin !== null && fuelStats.fin < FUEL_RESERVE_PCT ? 'text-red-600' : '',
+                  ],
+                  ['Recargas', String(fuelStats.recargas), fuelStats.recargas ? 'text-green-700' : ''],
+                  ...(fuelStats.caidas
+                    ? [['Caídas bruscas', String(fuelStats.caidas), 'text-red-600'] as const]
+                    : []),
+                ]
+              }
+              legend={
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <span className="h-2 w-3 rounded-sm" style={{ backgroundColor: FUEL_LEVEL_COLOR, opacity: 0.7 }} />
+                    Nivel del tanque (%)
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <span className="w-3 border-t-2" style={{ borderColor: FUEL_CONSUMED_COLOR }} />
+                    Litros consumidos (eje derecho)
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FUEL_REFILL_COLOR }} />
+                    Recarga
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FUEL_DROP_COLOR }} />
+                    Caída brusca detenido
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <span className="h-2 w-3 rounded-sm bg-red-100" />
+                    Reserva (&lt; {FUEL_RESERVE_PCT}%)
+                  </span>
+                </div>
+              }
+            >
+              <EChart option={fuelChart!} height={300} group={TIME_GROUP} brushZoom />
+            </ChartCard>
+
+            <ChartCard
+              title="Ignición"
+              subtitle="Cuándo estuvo el motor encendido o apagado"
+              icon={<Power size={16} />}
+              status={ignition.status}
+              empty={!ignition.data.periods.length}
+              emptyText={ignition.data.message ?? 'Sin registros de ignición en este rango'}
+              errorText={ignitionError || undefined}
+              placeholderHeight={170}
+              stats={
+                ignitionStats && [
+                  ['Encendido', formatSeconds(ignitionStats.onSec), 'text-green-700'],
+                  ['En ralentí', formatSeconds(ignitionStats.idleSec), ignitionStats.idleSec ? 'text-amber-600' : ''],
+                  ['Apagado', formatSeconds(ignitionStats.offSec)],
+                  ...(ignitionStats.noDataSec ? [['Sin dato', formatSeconds(ignitionStats.noDataSec), 'text-slate-500'] as const] : []),
+                  ['Veces encendido', String(ignitionStats.timesOn)],
+                ]
+              }
+              legend={
+                <div className="flex flex-wrap items-center gap-3">
+                  {(
+                    [
+                      ['encendido', 'Encendido en marcha'],
+                      ['ralenti', 'Encendido y detenido (ralentí)'],
+                      ['apagado', 'Apagado'],
+                      ['sin_dato', 'Sin dato (el equipo no reportó)'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <span key={key} className="flex items-center gap-1.5 text-[11px] text-slate-500" title={IGNITION_LABELS[key]}>
+                      <span
+                        className={`h-2.5 w-4 rounded-sm ${key === 'sin_dato' ? 'border border-dashed border-slate-400' : ''}`}
+                        style={{ backgroundColor: IGNITION_COLORS[key] }}
+                      />
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              }
+            >
+              <EChart option={ignitionChart!} height={150} group={TIME_GROUP} brushZoom />
+            </ChartCard>
+
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
               <ChartCard
                 title="Paradas"
                 subtitle="Cada barra es una parada: su ancho es lo que duró"
@@ -514,7 +653,7 @@ export default function GraficosContent() {
 
               <ChartCard
                 title="Kilometraje"
-                subtitle="Km recorridos por unidad en el periodo"
+                subtitle="Km recorridos en el periodo por las unidades con telemetría"
                 icon={<Activity size={16} />}
                 status={kms.status}
                 empty={!kms.data.length}
@@ -541,80 +680,6 @@ export default function GraficosContent() {
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-interface ChartCardProps {
-  title: string;
-  subtitle?: string;
-  icon: React.ReactNode;
-  status: Status;
-  empty: boolean;
-  stats?: (readonly [string, string, string?] | [string, string, string?])[] | null;
-  legend?: React.ReactNode;
-  children: React.ReactNode;
-}
-
-function ChartCard({ title, subtitle, icon, status, empty, stats, legend, children }: ChartCardProps) {
-  return (
-    <section className="flex min-w-0 flex-col border-y border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-slate-100 px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#113EB9]/10 text-[#113EB9]">
-            {icon}
-          </span>
-          <div className="flex flex-col">
-            <h2 className="text-[13.5px] font-bold uppercase tracking-wide text-slate-900">{title}</h2>
-            {subtitle && <span className="text-[11px] leading-tight text-slate-500">{subtitle}</span>}
-          </div>
-        </div>
-
-        {status === 'ready' && stats && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            {stats.map(([label, value, tone]) => (
-              <div key={label} className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
-                <span className={`text-[13px] font-semibold tabular-nums text-slate-800 ${tone ?? ''}`}>{value}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {legend && status === 'ready' && !empty && <div className="px-4 pt-2">{legend}</div>}
-
-      <div className="relative px-2 pb-2 pt-1">
-        {status === 'loading' && (
-          <div className="flex h-[300px] items-center justify-center gap-2 text-[13px] text-slate-500">
-            <Loader2 size={18} className="animate-spin text-[#113EB9]" />
-            Cargando…
-          </div>
-        )}
-        {status === 'error' && (
-          <div className="flex h-[300px] flex-col items-center justify-center gap-1 text-center text-[13px] text-red-600">
-            <AlertCircle size={22} />
-            No se pudo cargar este reporte
-          </div>
-        )}
-        {status === 'ready' && empty && (
-          <div className="flex h-[300px] items-center justify-center text-[13px] text-slate-400">
-            Sin registros en este rango
-          </div>
-        )}
-        {status === 'ready' && !empty && children}
-      </div>
-    </section>
-  );
-}
-
-function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex h-8 items-stretch overflow-hidden rounded-md bg-white shadow-sm">
-      <span className="flex items-center border-r border-slate-200 bg-slate-100 px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-        {label}
-      </span>
-      {children}
     </div>
   );
 }

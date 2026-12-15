@@ -685,7 +685,9 @@ export default function RequestPage() {
         const data = await response.json();
         if (!isComponentMounted) return;
 
-        const datos = data.datosDevice;
+        // Unidades con telemetría (telemetria = 1): velocidad del CAN (io81), más precisa que la del GPS.
+        // Se aplica aquí para que popup, lista, marcador, alertas de exceso y panel usen la misma.
+        const datos: DeviceList[] = (data.datosDevice ?? []).map((d: DeviceList) => conVelocidadCan(d));
         setMarkersLoaded(true);
         setDeviceList(
           username === 'movilbus'
