@@ -22,6 +22,7 @@ export interface Conductor {
   brevete: string | null;
 }
 
+// Sugiere las unidades registradas, pero acepta cualquier texto: lo escrito es el valor.
 export const SelectPlacaBuscable: React.FC<{
   value: string;
   opciones: string[];
@@ -55,22 +56,20 @@ export const SelectPlacaBuscable: React.FC<{
           value={query}
           onFocus={() => setAbierto(true)}
           onChange={(e) => {
-            setQuery(e.target.value);
-            onChange('');
+            const texto = e.target.value.toUpperCase();
+            setQuery(texto);
+            onChange(texto);
             setAbierto(true);
           }}
           onBlur={() => {
             setTimeout(() => {
               if (!cerrandoPorClickRef.current) {
                 setAbierto(false);
-                if (query !== value) {
-                  setQuery(value);
-                }
               }
               cerrandoPorClickRef.current = false;
             }, 120);
           }}
-          placeholder="Buscar unidad (bus-placa)..."
+          placeholder="Buscar o escribir unidad..."
           className="w-full rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5 pr-7 text-[12px] focus:border-[#113EB9] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#113EB9]"
         />
         <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
@@ -80,7 +79,7 @@ export const SelectPlacaBuscable: React.FC<{
         <div className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-md border border-gray-200 bg-white shadow-lg">
           {opcionesFiltradas.length === 0 ? (
             <div className="px-3 py-2 text-[12px] text-gray-400">
-              Sin coincidencias
+              Unidad no registrada: se guardará tal como la escribiste
             </div>
           ) : (
             opcionesFiltradas.map((opcion) => (

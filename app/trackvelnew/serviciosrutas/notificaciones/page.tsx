@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { Bell, CheckCheck, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Bell, CheckCheck, ExternalLink, FilterX, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Spinner } from '@nextui-org/react';
 import { toast, Toaster } from 'sonner';
 import '@/app/styles/sonner.css';
@@ -28,8 +28,19 @@ import { formatoFechaHora, isoToDdMmYyyy } from '../utils';
 import { CATEGORIAS, CATEGORIA_CLASE, ESTADOS, ESTADO_CLASE } from './constantes';
 import { useNotificaciones } from './useNotificaciones';
 import { avisarNotificacion } from './avisoNotificacion';
+import FiltroColumna, { compararValores, Orden, VACIO } from './FiltroColumna';
 
 type Pestana = 'historial' | 'catalogo';
+
+// Columnas con filtro tipo Excel y el valor que cada una toma de la notificación.
+const COLUMNAS = {
+  conductor: (n: Notificacion) => n.conductorNombre || VACIO,
+  unidad: (n: Notificacion) => n.deviceID || VACIO,
+  ruta: (n: Notificacion) => n.rutaNombre || VACIO,
+  paradero: (n: Notificacion) => n.paraderoNombre || VACIO,
+};
+type Columna = keyof typeof COLUMNAS;
+const SIN_FILTROS: Record<Columna, Set<string> | null> = { conductor: null, unidad: null, ruta: null, paradero: null };
 
 const TIPO_VACIO: Omit<NotificacionTipo, 'id'> = {
   codigo: '',
@@ -57,6 +68,8 @@ const NotificacionesPage: React.FC = () => {
   const [estado, setEstado] = useState<EstadoNotificacion | ''>('');
   const [tipo, setTipo] = useState('');
   const [soloNoLeidas, setSoloNoLeidas] = useState(false);
+  const [filtros, setFiltros] = useState(SIN_FILTROS);
+  const [orden, setOrden] = useState<{ columna: Columna; sentido: Orden } | null>(null);
   const [detalle, setDetalle] = useState<Notificacion | null>(null);
   const [respuesta, setRespuesta] = useState('');
   const [gestionando, setGestionando] = useState(false);
@@ -68,9 +81,10 @@ const NotificacionesPage: React.FC = () => {
   const [guardandoTipo, setGuardandoTipo] = useState(false);
   const [tipoAEliminar, setTipoAEliminar] = useState<NotificacionTipo | null>(null);
 
-  const cargarHistorial = useCallback(async () => {
+  // silencioso: refresca sin ocultar la tabla, para no cerrar un filtro abierto.
+  const cargarHistorial = useCallback(async (silencioso = false) => {
     if (!api.listo) return;
-    setCargando(true);
+    if (!silencioso) setCargando(true);
     try {
       setLista(
         await api.getNotificaciones({
@@ -108,7 +122,7 @@ const NotificacionesPage: React.FC = () => {
   // Una notificación nueva aparece al instante en el historial.
   useNotificaciones((n) => {
     avisarNotificacion(n);
-    cargarHistorial();
+    cargarHistorial(true);
   });
 
   const abrirDetalle = async (n: Notificacion) => {
@@ -196,8 +210,50 @@ const NotificacionesPage: React.FC = () => {
 
   const noLeidas = lista.filter((n) => !n.leida).length;
 
+  const { filas, opciones } = useMemo(() => {
+    const columnas = Object.keys(COLUMNAS) as Columna[];
+    const pasa = (n: Notificacion, excepto?: Columna) =>
+      columnas.every((c) => c === excepto || !filtros[c] || filtros[c]!.has(COLUMNAS[c](n)));
+
+    // Como en Excel: cada columna ofrece los valores que dejan los filtros de las demás.
+    const opciones = {} as Record<Columna, string[]>;
+    columnas.forEach((c) => {
+      opciones[c] = Array.from(new Set(lista.filter((n) => pasa(n, c)).map(COLUMNAS[c]))).sort(compararValores);
+    });
+
+    const filas = lista.filter((n) => pasa(n));
+    if (orden) {
+      const valor = COLUMNAS[orden.columna];
+      filas.sort((a, b) => {
+        const va = valor(a);
+        const vb = valor(b);
+        const r = compararValores(va, vb);
+        return orden.sentido === 'asc' || va === VACIO || vb === VACIO ? r : -r;
+      });
+    }
+    return { filas, opciones };
+  }, [lista, filtros, orden]);
+
+  const hayFiltrosColumna = orden !== null || Object.values(filtros).some(Boolean);
+
+  const limpiarFiltrosColumna = () => {
+    setFiltros(SIN_FILTROS);
+    setOrden(null);
+  };
+
+  const filtroColumna = (columna: Columna, titulo: string) => (
+    <FiltroColumna
+      titulo={titulo}
+      opciones={opciones[columna]}
+      seleccion={filtros[columna]}
+      orden={orden?.columna === columna ? orden.sentido : null}
+      onFiltrar={(seleccion) => setFiltros((f) => ({ ...f, [columna]: seleccion }))}
+      onOrdenar={(sentido) => setOrden(sentido ? { columna, sentido } : null)}
+    />
+  );
+
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="flex h-screen flex-col bg-gray-100">
       <Toaster position="top-right" richColors />
 
       <div className="bg-[#113EB9]">
@@ -233,9 +289,9 @@ const NotificacionesPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="p-4">
+      <div className="flex min-h-0 flex-1 flex-col p-4">
         {pestana === 'historial' ? (
-          <div className="rounded-lg border border-gray-200 bg-white shadow-sm">
+          <div className="flex min-h-0 flex-col rounded-lg border border-gray-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 px-4 py-3 text-[12px]">
               <label className="flex items-center gap-1">
                 Desde <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className={inputClase} />
@@ -263,6 +319,15 @@ const NotificacionesPage: React.FC = () => {
                 <input type="checkbox" checked={soloNoLeidas} onChange={(e) => setSoloNoLeidas(e.target.checked)} />
                 Solo sin leer
               </label>
+              {hayFiltrosColumna && (
+                <button
+                  type="button"
+                  onClick={limpiarFiltrosColumna}
+                  className="flex h-8 items-center gap-1.5 rounded-md border border-[#113EB9] px-3 font-medium text-[#113EB9] hover:bg-blue-50"
+                >
+                  <FilterX className="h-3.5 w-3.5" /> Quitar filtros de columna ({filas.length} de {lista.length})
+                </button>
+              )}
               <button
                 type="button"
                 onClick={marcarTodas}
@@ -280,20 +345,35 @@ const NotificacionesPage: React.FC = () => {
             ) : lista.length === 0 ? (
               <div className="py-12 text-center text-[12px] text-gray-500">No hay notificaciones para mostrar.</div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="custom-scrollbar-reportes min-h-0 overflow-auto">
                 <table className="w-full text-left text-[12px]">
-                  <thead className="bg-gray-50 text-[11px] uppercase text-gray-500">
+                  <thead className="sticky top-0 z-10 bg-gray-50 text-[11px] uppercase text-[#113EB9]">
                     <tr>
                       <th className="px-3 py-2">Fecha</th>
                       <th className="px-3 py-2">Tipo</th>
-                      <th className="px-3 py-2">Conductor / Unidad</th>
-                      <th className="px-3 py-2">Ruta / Paradero</th>
+                      <th className="px-3 py-2">
+                        <div className="flex items-center gap-1 whitespace-nowrap">
+                          {filtroColumna('conductor', 'Conductor')}/{filtroColumna('unidad', 'Unidad')}
+                        </div>
+                      </th>
+                      <th className="px-3 py-2">
+                        <div className="flex items-center gap-1 whitespace-nowrap">
+                          {filtroColumna('ruta', 'Ruta')}/{filtroColumna('paradero', 'Paradero')}
+                        </div>
+                      </th>
                       <th className="px-3 py-2">Coordenadas</th>
                       <th className="px-3 py-2">Estado</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {lista.map((n) => (
+                    {filas.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-10 text-center text-gray-500">
+                          Ninguna notificación coincide con los filtros de columna.
+                        </td>
+                      </tr>
+                    )}
+                    {filas.map((n) => (
                       <tr
                         key={n.id}
                         onClick={() => abrirDetalle(n)}
@@ -322,7 +402,7 @@ const NotificacionesPage: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="rounded-lg border border-gray-200 bg-white shadow-sm">
+          <div className="custom-scrollbar-reportes min-h-0 overflow-auto rounded-lg border border-gray-200 bg-white shadow-sm">
             <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
               <p className="text-[12px] text-gray-600">
                 Estos son los mensajes que el conductor ve en la app. Los cambios se reflejan la próxima vez que la app los consulte.
