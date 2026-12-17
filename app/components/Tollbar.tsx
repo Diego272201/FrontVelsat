@@ -615,8 +615,6 @@ const Tollbar: React.FC = () => {
     [username],
   );
   const isMovilbus = useMemo(() => username === 'movilbus', [username]);
-  // TEMPORAL: ocultar Telemetría para movilbus (poner en false para revertir)
-  const ocultarTelemetriaMovilbus = isMovilbus;
   const isTransvios = useMemo(() => username === 'transvios', [username]);
   const isView = useMemo(
     () => VIEWERS.some((v) => v.toLowerCase() === (username ?? '').toLowerCase()),
@@ -1261,7 +1259,7 @@ const Tollbar: React.FC = () => {
                 </li>
               )}
 
-              {!ocultarTelemetriaMovilbus && renderDropdownMenu(MENU_CONFIG.TELEMETRIA, false, () => {})}
+              {renderDropdownMenu(MENU_CONFIG.TELEMETRIA, false, () => {})}
 
               {/* ← NUEVO: Rastreo Móvil para movilbus */}
               {renderDropdownMenu(
@@ -1719,7 +1717,7 @@ const Tollbar: React.FC = () => {
               </Link>
             )}
 
-            {!ocultarTelemetriaMovilbus && renderSidebarMenu(MENU_CONFIG.TELEMETRIA, false, () => {})}
+            {renderSidebarMenu(MENU_CONFIG.TELEMETRIA, false, () => {})}
 
             {/* ← NUEVO: Rastreo Móvil para movilbus */}
             {renderSidebarMenu(MENU_CONFIG.RASTREO_MOVILBUS, false, () => {})}
