@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { resolverCuenta } from '../api';
 import * as signalR from '@microsoft/signalr';
 import { useSession } from 'next-auth/react';
 import { useApi } from '@/context/ApiContext';
@@ -37,7 +38,7 @@ export function useNotificaciones(onNueva?: (n: Notificacion) => void) {
     recargar();
 
     const connection = new signalR.HubConnectionBuilder()
-      .withUrl(`${baseUrl}/serviciosRutasHub/${encodeURIComponent(username)}`, { withCredentials: false })
+      .withUrl(`${baseUrl}/serviciosRutasHub/${encodeURIComponent(resolverCuenta(username))}`, { withCredentials: false })
       .withAutomaticReconnect()
       .configureLogging(signalR.LogLevel.Warning)
       .build();

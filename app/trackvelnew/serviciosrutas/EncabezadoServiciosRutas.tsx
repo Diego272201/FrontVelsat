@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import SelectorFechaHeader from './SelectorFechaHeader';
 import CampanaNotificaciones from './notificaciones/CampanaNotificaciones';
+import { useSoloLectura } from './permisos';
 
 interface EncabezadoServiciosRutasProps {
   totalRutas: number;
@@ -40,6 +41,7 @@ const EncabezadoServiciosRutas: React.FC<EncabezadoServiciosRutasProps> = ({
   toleranciaMin,
   onAbrirTolerancia,
 }) => {
+  const soloLectura = useSoloLectura();
   return (
     <header className="shrink-0 bg-[#113EB9] shadow-sm">
       <div className="flex h-12 items-stretch justify-between">
@@ -125,7 +127,7 @@ const EncabezadoServiciosRutas: React.FC<EncabezadoServiciosRutasProps> = ({
 
         {/* Lado derecho: Selector de fecha, tolerancia, reportes y administrar rutas */}
         <div className="flex items-center gap-2 pr-4">
-          <CampanaNotificaciones />
+          {!soloLectura && <CampanaNotificaciones />}
           <SelectorFechaHeader
             fechaIso={fechaIso}
             onFechaChange={onFechaChange}
@@ -133,6 +135,7 @@ const EncabezadoServiciosRutas: React.FC<EncabezadoServiciosRutasProps> = ({
             onHoy={onHoy}
           />
 
+          {!soloLectura && (
           <button
             type="button"
             onClick={onAbrirTolerancia}
@@ -145,6 +148,7 @@ const EncabezadoServiciosRutas: React.FC<EncabezadoServiciosRutasProps> = ({
               Tolerancia{toleranciaMin !== null ? `: ±${toleranciaMin} min` : ''}
             </span>
           </button>
+          )}
 
           <Link
             href="/trackvelnew/serviciosrutas/reportes"
@@ -157,6 +161,7 @@ const EncabezadoServiciosRutas: React.FC<EncabezadoServiciosRutasProps> = ({
             <span className="hidden sm:inline">Reportes</span>
           </Link>
 
+          {!soloLectura && (
           <Link
             href="/trackvelnew/serviciosrutas/plantillas"
             target="_blank"
@@ -167,7 +172,9 @@ const EncabezadoServiciosRutas: React.FC<EncabezadoServiciosRutasProps> = ({
             <CalendarClock className="h-3.5 w-3.5 text-blue-200" />
             <span className="hidden sm:inline">Programados</span>
           </Link>
+          )}
 
+          {!soloLectura && (
           <Link
             href="/trackvelnew/serviciosrutas/rutas"
             target="_blank"
@@ -178,6 +185,7 @@ const EncabezadoServiciosRutas: React.FC<EncabezadoServiciosRutasProps> = ({
             <Settings2 className="h-3.5 w-3.5 text-[#113EB9]" />
             <span className="hidden sm:inline">Administrar rutas</span>
           </Link>
+          )}
         </div>
       </div>
     </header>

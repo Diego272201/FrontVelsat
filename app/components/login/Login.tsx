@@ -95,8 +95,10 @@ export default function Login() {
 
           const urlGuardada = localStorage.getItem('servidorUrl');
 
-          // Usuario rcmachacuay siempre va a /trackvelnew independientemente del servidor
-          if (username === 'rcmachacuay' || username === 'vvwalter' || username === 'estserrodas' || username === 'ifaburneo') {
+          // Usuario rep va directo a la planificación de rutas
+          if (username.trim().toLowerCase() === 'rep') {
+            router.replace('/trackvelnew/serviciosrutas');
+          } else if (username === 'rcmachacuay' || username === 'vvwalter' || username === 'estserrodas' || username === 'ifaburneo') {
             router.replace('/trackvelnew');
           } else if (urlGuardada === 'https://sub.velsat.pe:2096') {
             router.replace('/subtrackvelnew');

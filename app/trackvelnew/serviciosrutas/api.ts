@@ -169,20 +169,30 @@ export function mensajeError(error: unknown, porDefecto = 'Ocurrió un error'): 
   return error instanceof Error ? error.message : porDefecto;
 }
 
+// Usuarios que visualizan la cuenta de otro (p. ej. 'rep' ve todo lo de movilbus).
+const CUENTA_VISUALIZADA: Record<string, string> = {
+  rep: 'movilbus',
+};
+
+export function resolverCuenta(username: string): string {
+  return CUENTA_VISUALIZADA[username.trim().toLowerCase()] ?? username;
+}
+
 export function useServiciosRutasApi() {
   const { baseUrl } = useApi();
   const { data: session } = useSession();
   const username = (session?.user?.username as string | undefined) ?? '';
+  const cuentaId = resolverCuenta(username);
 
   // Solo se puede llamar cuando ya hay URL de servidor y usuario (la cuenta de la URL).
   const listo = Boolean(baseUrl && username);
 
   return useMemo(() => {
-    const raiz = `${baseUrl}/api/servicios-rutas/${encodeURIComponent(username)}`;
+    const raiz = `${baseUrl}/api/servicios-rutas/${encodeURIComponent(cuentaId)}`;
 
     return {
       listo,
-      cuenta: username,
+      cuenta: cuentaId,
 
       // ---- Rutas ----
       async getRutas(incluirInactivas = false): Promise<Ruta[]> {
@@ -361,7 +371,7 @@ export function useServiciosRutasApi() {
       // ---- Unidades (placas de la cuenta) ----
       async getUnidades(): Promise<string[]> {
         const { data } = await axios.get<{ deviceId?: string }[]>(
-          getDeviceListUrlSelect(baseUrl, username),
+          getDeviceListUrlSelect(baseUrl, cuentaId),
         );
         return (Array.isArray(data) ? data : [])
           .map((d) => d.deviceId ?? '')
@@ -369,7 +379,7 @@ export function useServiciosRutasApi() {
           .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       },
     };
-  }, [baseUrl, username, listo]);
+  }, [baseUrl, username, cuentaId, listo]);
 }
 
 function cuerpoServicio(form: NuevoServicioForm) {

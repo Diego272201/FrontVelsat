@@ -10,6 +10,7 @@ import {
   sumarMinutos,
   textoSobre,
 } from './utils';
+import { useSoloLectura } from './permisos';
 
 export interface AccionesServicioProps {
   /** Solo servicios PROGRAMADO. */
@@ -27,6 +28,8 @@ export const AccionesServicio: React.FC<AccionesServicioProps & { servicio: Serv
   onReprogramar,
   onCancelar,
 }) => {
+  const soloLectura = useSoloLectura();
+  if (soloLectura) return null;
   const boton =
     'flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#1E40AF]';
   const detener = (e: React.MouseEvent, accion: () => void) => {
@@ -126,6 +129,7 @@ const PanelServicios: React.FC<PanelServiciosProps> = ({
   onCerrar,
   ...acciones
 }) => {
+  const soloLectura = useSoloLectura();
   const [filtro, setFiltro] = useState<FiltroEstado>('TODOS');
 
   const conteo = useMemo(() => {
@@ -295,6 +299,7 @@ const PanelServicios: React.FC<PanelServiciosProps> = ({
         )}
       </div>
 
+      {!soloLectura && (
       <div className="border-t border-slate-200 p-3">
         <button
           type="button"
@@ -306,6 +311,7 @@ const PanelServicios: React.FC<PanelServiciosProps> = ({
           Programar servicio
         </button>
       </div>
+      )}
     </div>
   );
 };
