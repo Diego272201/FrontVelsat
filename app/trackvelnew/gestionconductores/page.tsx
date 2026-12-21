@@ -600,7 +600,7 @@ export default function Page() {
               className="flex items-center gap-1.5 rounded-md px-3.5 py-2 text-[12px] font-medium text-[#fff] transition-colors hover:bg-white/10 border border-white/20"
             >
               <Settings2 className="h-3.5 w-3.5" />
-              Servicios de la empresa
+              Tipos de servicio
             </button>
 
             <ConductorDialog onConductorAdded={handleConductorAdded} servicios={servicios} />

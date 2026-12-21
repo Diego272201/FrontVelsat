@@ -19,7 +19,7 @@ interface ServiciosEmpresaDialogProps {
   onChanged: () => void;
 }
 
-/** Servicios de la empresa: cómo se llaman en la app y cuáles puede marcar en cada conductor. */
+/** Tipos de servicio de la empresa: cómo se llaman en la app y cuáles puede marcar en cada conductor. */
 export default function ServiciosEmpresaDialog({
   isOpen,
   onClose,
@@ -67,36 +67,36 @@ export default function ServiciosEmpresaDialog({
   const guardar = (servicio: ServicioEmpresa, cambios: { etiqueta?: string; activo?: boolean }) => {
     const etiqueta = (cambios.etiqueta ?? nombres[servicio.id] ?? servicio.etiqueta).trim();
     if (!etiqueta) {
-      toast.error('El nombre del servicio es obligatorio');
+      toast.error('El nombre del tipo de servicio es obligatorio');
       return;
     }
     return llamar(
       `${API_SERVICIOS}/${servicio.id}`,
       'PUT',
       { etiqueta, activo: cambios.activo ?? servicio.activo },
-      'Servicio actualizado',
+      'Tipo de servicio actualizado',
     );
   };
 
   const crearPredeterminados = () =>
-    llamar(`${API_SERVICIOS}/${encodeURIComponent(username)}/predeterminados`, 'POST', undefined, 'Servicios creados');
+    llamar(`${API_SERVICIOS}/${encodeURIComponent(username)}/predeterminados`, 'POST', undefined, 'Tipos de servicio creados');
 
   const agregar = () => {
     if (!nuevoModulo || !nuevoNombre.trim()) {
-      toast.error('Elige el servicio y escribe su nombre');
+      toast.error('Elige el tipo de servicio y escribe su nombre');
       return;
     }
     llamar(
       `${API_SERVICIOS}/${encodeURIComponent(username)}`,
       'POST',
       { modulo: nuevoModulo, etiqueta: nuevoNombre.trim() },
-      'Servicio creado',
+      'Tipo de servicio creado',
     );
   };
 
   const eliminar = (servicio: ServicioEmpresa) => {
-    if (!window.confirm(`¿Eliminar el servicio "${servicio.etiqueta}"?`)) return;
-    llamar(`${API_SERVICIOS}/${servicio.id}`, 'DELETE', undefined, 'Servicio eliminado');
+    if (!window.confirm(`¿Eliminar el tipo de servicio "${servicio.etiqueta}"?`)) return;
+    llamar(`${API_SERVICIOS}/${servicio.id}`, 'DELETE', undefined, 'Tipo de servicio eliminado');
   };
 
   const inputClass =
@@ -106,8 +106,8 @@ export default function ServiciosEmpresaDialog({
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Servicios de la empresa"
-      subtitle="Los servicios que tus conductores ven en la app y el nombre con el que aparecen."
+      title="Tipos de servicio de la empresa"
+      subtitle="Los tipos de servicio que tus conductores ven en la app y el nombre con el que aparecen."
       variant="brand"
       size="2xl"
       hideFooter
@@ -116,7 +116,7 @@ export default function ServiciosEmpresaDialog({
         {servicios.length === 0 ? (
           <div className="rounded-md border border-dashed border-gray-300 bg-gray-50 p-4 text-center">
             <p className="text-[12px] text-gray-600">
-              Todavía no definiste los servicios de tu empresa. Mientras tanto, tus conductores solo ven «Servicios».
+              Todavía no definiste los tipos de servicio de tu empresa. Mientras tanto, tus conductores solo ven «Servicios».
             </p>
             <button
               type="button"
@@ -124,7 +124,7 @@ export default function ServiciosEmpresaDialog({
               disabled={ocupado}
               className="mt-3 rounded-md bg-[#113EB9] px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-[#0d2f8c] disabled:opacity-50"
             >
-              Crear Servicios, Turismo y Rutas
+              Crear los tipos Servicios, Turismo y Rutas
             </button>
           </div>
         ) : (
@@ -171,7 +171,7 @@ export default function ServiciosEmpresaDialog({
         {faltantes.length > 0 && servicios.length > 0 && (
           <div className="flex items-end gap-2 border-t border-gray-200 pt-3">
             <div className="w-40 space-y-1">
-              <span className="text-[12px] font-semibold text-gray-800">Servicio</span>
+              <span className="text-[12px] font-semibold text-gray-800">Tipo de servicio</span>
               <select
                 value={nuevoModulo}
                 onChange={(e) => {
@@ -212,7 +212,7 @@ export default function ServiciosEmpresaDialog({
         )}
 
         <p className="text-[11px] text-gray-500">
-          Un servicio desactivado ya no se puede marcar en conductores nuevos; los que ya lo tienen lo conservan. Para
+          Un tipo de servicio desactivado ya no se puede marcar en conductores nuevos; los que ya lo tienen lo conservan. Para
           eliminarlo, primero quítaselo a los conductores.
         </p>
       </div>

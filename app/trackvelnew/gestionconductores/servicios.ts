@@ -1,4 +1,4 @@
-// Servicios que la empresa ofrece a sus conductores en la app (tabla servicio_empresa).
+// Tipos de servicio que la empresa ofrece a sus conductores en la app (tabla servicio_empresa).
 // La clave (modulo) es fija y decide qué pantalla abre la app; el nombre (etiqueta) lo define cada empresa.
 
 export const MODULOS = ['conductor', 'turismo', 'rutas'] as const;
@@ -26,7 +26,7 @@ export const esModulo = (valor: string): valor is Modulo =>
 /** El DNI son exactamente 8 dígitos. */
 export const dniValido = (dni: string | null | undefined): boolean => /^\d{8}$/.test((dni ?? '').trim());
 
-/** Nombre del servicio: el de la empresa si lo definió; si no, el estándar. */
+/** Nombre del tipo de servicio: el de la empresa si lo definió; si no, el estándar. */
 export const etiquetaDe = (servicios: ServicioEmpresa[], modulo: string): string => {
   const propio = servicios.find((s) => s.modulo === modulo)?.etiqueta?.trim();
   return propio || (esModulo(modulo) ? ETIQUETA_PREDETERMINADA[modulo] : modulo);

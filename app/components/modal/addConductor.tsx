@@ -95,7 +95,7 @@ export default function ConductorDialog({
       return false;
     }
     if (modulos.length === 0) {
-      toast.error('Marca al menos un servicio para el conductor');
+      toast.error('Marca al menos un tipo de servicio para el conductor');
       return false;
     }
     if (formData.email.trim()) {
@@ -407,7 +407,7 @@ export default function ConductorDialog({
               </div>
             )}
 
-            <SectionLabel index="04" title="Servicios en la app" />
+            <SectionLabel index="04" title="Tipos de servicio en la app" />
 
             <ServiciosCampo servicios={servicios} value={modulos} onChange={setModulos} disabled={loading} />
           </div>
