@@ -143,7 +143,7 @@ export default function ConductorDialogModificar({
   };
 
   const validateForm = () => {
-    const requiredFields: FormField[] = ['apellidos', 'login', 'clave'];
+    const requiredFields: FormField[] = ['apellidos', 'clave'];
     for (const field of requiredFields) {
       if (!formData[field] || !formData[field].trim()) {
         toast.error(`El campo ${getFieldLabel(field)} es obligatorio`);
@@ -152,6 +152,10 @@ export default function ConductorDialogModificar({
     }
     if (!dniValido(formData.dni)) {
       toast.error('El DNI es obligatorio y debe tener 8 dígitos');
+      return false;
+    }
+    if (!formData.brevete.trim()) {
+      toast.error('El brevete es obligatorio');
       return false;
     }
     if (modulos.length === 0) {
@@ -219,10 +223,14 @@ export default function ConductorDialogModificar({
       toast.dismiss(loadingToast);
       toast.success('Conductor modificado exitosamente');
 
+      // Mismo criterio que el backend: sin usuario, o si el usuario era el DNI anterior, queda el DNI.
+      const login = formData.login.trim();
+      const loginEsDni = !login || login === (conductorData.dni ?? '').trim();
+
       const updatedConductor: ConductorAPI = {
         ...conductorData,
         apellidos: formData.apellidos.trim(),
-        login: formData.login.trim(),
+        login: loginEsDni ? formData.dni.trim() : login,
         clave: formData.clave.trim(),
         telefono: formData.telefono.trim(),
         dni: formData.dni.trim(),
@@ -377,7 +385,7 @@ export default function ConductorDialogModificar({
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <Label htmlFor="login" className={labelClass}>
-                Usuario <span className="text-red-500">*</span>
+                Usuario <span className="font-normal text-gray-500">(opcional)</span>
               </Label>
               <Input
                 id="login"
@@ -386,7 +394,7 @@ export default function ConductorDialogModificar({
                 onChange={(e) => handleInputChange('login', e.target.value)}
                 disabled={loading}
                 className={inputClass}
-                placeholder="usuario.conductor"
+                placeholder="Si lo dejas vacío, será el DNI"
               />
             </div>
 
@@ -476,7 +484,7 @@ export default function ConductorDialogModificar({
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <Label htmlFor="brevete" className={labelClass}>
-                Brevete
+                Brevete <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="brevete"

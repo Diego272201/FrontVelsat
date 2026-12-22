@@ -16,6 +16,7 @@ import {
 type FormField =
   | 'apellidos'
   | 'dni'
+  | 'brevete'
   | 'sexo'
   | 'login'
   | 'clave'
@@ -50,6 +51,7 @@ export default function ConductorDialog({
   const [formData, setFormData] = useState<Record<FormField, string>>({
     apellidos: '',
     dni: '',
+    brevete: '',
     sexo: '',
     login: '',
     clave: '',
@@ -66,6 +68,7 @@ export default function ConductorDialog({
     setFormData({
       apellidos: '',
       dni: '',
+      brevete: '',
       sexo: '',
       login: '',
       clave: '',
@@ -82,16 +85,16 @@ export default function ConductorDialog({
       toast.error('El campo Nombre Completo es obligatorio');
       return false;
     }
-    if (!formData.login.trim()) {
-      toast.error('El campo Usuario es obligatorio');
-      return false;
-    }
     if (!formData.clave.trim()) {
       toast.error('El campo Contraseña es obligatorio');
       return false;
     }
     if (!dniValido(formData.dni)) {
       toast.error('El DNI es obligatorio y debe tener 8 dígitos');
+      return false;
+    }
+    if (!formData.brevete.trim()) {
+      toast.error('El brevete es obligatorio');
       return false;
     }
     if (modulos.length === 0) {
@@ -141,7 +144,7 @@ export default function ConductorDialog({
         dni: formData.dni.trim(),
         email: formData.email.trim(),
         sexo: sexoAPI,
-        brevete: '',
+        brevete: formData.brevete.trim(),
         direccion: '',
         sctr: '',
         catBrevete: '',
@@ -271,6 +274,26 @@ export default function ConductorDialog({
               </div>
 
               <div className="space-y-1">
+                <Label htmlFor="brevete" className={labelClass}>
+                  Brevete <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="brevete"
+                  name="conductor-brevete"
+                  type="text"
+                  value={formData.brevete}
+                  onChange={(e) => handleInputChange('brevete', e.target.value)}
+                  disabled={loading}
+                  autoComplete="off"
+                  data-form-type="other"
+                  readOnly
+                  onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                  className={inputClass}
+                  placeholder="N.° de licencia"
+                />
+              </div>
+
+              <div className="space-y-1">
                 <Label htmlFor="sexo" className={labelClass}>
                   Género
                 </Label>
@@ -296,7 +319,7 @@ export default function ConductorDialog({
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label htmlFor="login" className={labelClass}>
-                  Usuario <span className="text-red-500">*</span>
+                  Usuario <span className="font-normal text-gray-500">(opcional)</span>
                 </Label>
                 <Input
                   id="login"
@@ -310,7 +333,7 @@ export default function ConductorDialog({
                   readOnly
                   onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
                   className={inputClass}
-                  placeholder="usuario.conductor"
+                  placeholder="Si lo dejas vacío, será el DNI"
                 />
               </div>
 
