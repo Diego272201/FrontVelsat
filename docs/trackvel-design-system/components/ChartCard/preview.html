@@ -1,0 +1,20 @@
+<!-- @dsCard group="Datos" height=300 width=760 subtitle="Serie temporal 24 h" -->
+<div class="tv" style="padding:16px;background:var(--bg-canvas)">
+<section class="tv-card">
+  <header class="tv-card__head"><div><h3 class="tv-card__title">Velocidad</h3><p class="tv-card__sub">Últimas 24 horas · km/h</p></div><div class="tv-seg"><button aria-pressed="true">24 h</button><button>7 días</button></div></header>
+  <div class="tv-card__body"><div class="tv-chart" id="c"></div></div>
+</section>
+</div>
+<script>
+(function(){
+  var W=640,H=140,N=288,seed=7;function r(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  var trips=[[100,118],[136,150],[204,214],[228,248]],pts=[];
+  for(var i=0;i<N;i++){var v=0;trips.forEach(function(t){if(i>=t[0]&&i<=t[1])v=20+r()*55});pts.push(v)}
+  var max=80,d='M0 '+H,line='';
+  pts.forEach(function(v,i){var x=(i/(N-1)*W).toFixed(1),y=(H-v/max*H).toFixed(1);line+=(i?'L':'M')+x+' '+y;d+='L'+x+' '+y});d+='L'+W+' '+H+'Z';
+  var g='';[0,.25,.5,.75,1].forEach(function(f){var y=(f*H).toFixed(1);g+='<line class="tv-grid" x1="0" x2="'+W+'" y1="'+y+'" y2="'+y+'" vector-effect="non-scaling-stroke"/>'});
+  document.getElementById('c').innerHTML='<div class="tv-chart__y"><span>80</span><span>60</span><span>40</span><span>20</span><span>0</span></div>'+
+  '<div class="tv-chart__plot"><svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="height:'+H+'px">'+g+'<path class="tv-area-1" d="'+d+'"/><path class="tv-series-1" d="'+line+'" vector-effect="non-scaling-stroke"/></svg></div>'+
+  '<div class="tv-chart__x"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>Ahora</span></div>';
+})();
+</script>

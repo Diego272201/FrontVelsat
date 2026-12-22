@@ -34,7 +34,6 @@ import { useUsername } from '@/hooks/useUsername';
 import { FONT } from '../EChartTel';
 import { nf } from '../ui';
 import {
-  CAMPOS_CONFIG,
   CONFIG_POR_DEFECTO,
   ConfigPuntaje,
   EficienciaApiError,
@@ -50,13 +49,13 @@ import {
   descargarExcel,
   duracionCorta,
   etiquetaPeriodo,
-  guardarConfiguracion,
   hhmm,
   obtenerConductores,
   obtenerConfiguracion,
   obtenerVehiculos,
   validarRango,
 } from '../eficienciaApi';
+import MapaEventos from './MapaEventos';
 
 /* ------------------------------------------------------------------ */
 /* Modelo de la tabla                                                  */
@@ -75,6 +74,8 @@ interface Fila extends MetricasEficiencia {
   ibutton?: string;
   /** Vista vehículos: conductores que lo manejaron. Vista conductores: placas que manejó */
   otros: string[];
+  /** Vista vehículos: placa tal como la manda la API (para pedir sus eventos) */
+  placa?: string;
 }
 
 const NINGUNO = 'Ningún conductor';
@@ -157,19 +158,19 @@ function notaIndicador(ind: Indicador, f: MetricasEficiencia): { nota: number; n
   return n === null || n === undefined ? null : { nota: n, nivel: nivelNota(n) };
 }
 
-const nivelPuntos = (p: number): Nivel => (p >= 8.5 ? 'bueno' : p >= 7 ? 'alerta' : 'malo');
-const PUNTAJE_ATENCION = 7;
+export const nivelPuntos = (p: number): Nivel => (p >= 8.5 ? 'bueno' : p >= 7 ? 'alerta' : 'malo');
+export const PUNTAJE_ATENCION = 7;
 
-const COLOR: Record<Nivel, string> = { bueno: '#22c55e', alerta: '#f97316', malo: '#ef4444' };
-const COLOR_SIN_NOTA = '#cbd5e1';
-const TEXTO_NIVEL: Record<Nivel, string> = { bueno: 'text-emerald-700', alerta: 'text-orange-600', malo: 'text-red-600' };
+const COLOR: Record<Nivel, string> = { bueno: '#0E7A54', alerta: '#F26B1D', malo: '#C2312F' };
+const COLOR_SIN_NOTA = '#C3CCD8';
+export const TEXTO_NIVEL: Record<Nivel, string> = { bueno: 'text-[var(--success)]', alerta: 'text-[var(--warning)]', malo: 'text-[var(--danger)]' };
 const ETIQUETA_PUNTOS: Record<Nivel, string> = { bueno: 'Buena conducción', alerta: 'Puede mejorar', malo: 'Requiere atención' };
 const ETIQUETA_NOTA: Record<Nivel, string> = { bueno: 'Bien', alerta: 'Regular', malo: 'Mal' };
 
 const valorIndicador = (ind: Indicador, f: MetricasEficiencia) => (ind.tiempo ? duracionCorta(ind.valor(f)) : nf(ind.valor(f)));
 
 /** Suma de varias filas (fila de total y comparación con la flota). Las notas no se suman: quedan vacías */
-function sumar(filas: MetricasEficiencia[], c: ConfigPuntaje): MetricasEficiencia {
+export function sumar(filas: MetricasEficiencia[], c: ConfigPuntaje): MetricasEficiencia {
   const t: MetricasEficiencia = {
     sinConductor: false,
     puntos: null,
@@ -261,7 +262,7 @@ function columnas(clasificar: Clasificar): Columna[] {
   const ambas: Vista[] = ['simple', 'detalle'];
   return [
     { id: 'estado', titulo: 'Estado', corto: '', vistas: ambas, fija: true, alinear: 'center', ancho: 'w-[34px] min-w-[34px] sticky left-0', orden: (f) => (f.puntos === null ? null : f.puntos) },
-    { id: 'nombre', titulo: porVehiculo ? 'Vehículo' : 'Conductor', vistas: ambas, fija: true, ancho: 'sticky left-[34px] shadow-[1px_0_0_#e2e8f0]', orden: (f) => (f.sinConductor && !porVehiculo ? '￿' : f.titulo) },
+    { id: 'nombre', titulo: porVehiculo ? 'Vehículo' : 'Conductor', vistas: ambas, fija: true, ancho: 'sticky left-[34px] shadow-[1px_0_0_var(--border)]', orden: (f) => (f.sinConductor && !porVehiculo ? '￿' : f.titulo) },
     { id: 'otros', titulo: porVehiculo ? 'Conductores' : 'Vehículos', vistas: ambas, ancho: 'min-w-[140px]', orden: (f) => f.otros.join(', ') },
     { id: 'puntos', titulo: 'Puntos de conducción', corto: 'Puntos', vistas: ambas, ancho: 'min-w-[150px]', orden: (f) => f.puntos },
     ...INDICADORES.map<Columna>((i) => ({
@@ -300,7 +301,7 @@ const hoyIso = () => {
 /* Componente principal                                                */
 /* ------------------------------------------------------------------ */
 
-export default function ConduccionEficiente() {
+export default function ConduccionEficiente({ irAConfiguracion }: { irAConfiguracion: () => void }) {
   const { username, isReady } = useUsername();
   const [vista, setVista] = useState<Vista>('simple');
   const [clasificar, setClasificar] = useState<Clasificar>('vehiculos');
@@ -326,8 +327,11 @@ export default function ConduccionEficiente() {
   const [orden, setOrden] = useState<{ col: ColId; asc: boolean }>({ col: 'puntos', asc: true });
   const [ocultas, setOcultas] = useState<Set<ColId>>(() => new Set(OCULTAS_POR_DEFECTO));
   const [detalle, setDetalle] = useState<Fila | null>(null);
+  /** Fila cuyos eventos se ven en el panel del mapa, debajo de la tabla (como Frotcom) */
+  const [enMapa, setEnMapa] = useState<Fila | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const tablaRef = useRef<HTMLDivElement>(null);
   const [leyenda, setLeyenda] = useState(false);
-  const [configAbierta, setConfigAbierta] = useState(false);
 
   const codusuario = username || '';
 
@@ -509,11 +513,42 @@ export default function ConduccionEficiente() {
 
   const recargar = useCallback(() => setRecarga((n) => n + 1), []);
 
+  // Al recargar o cambiar el periodo, el panel sigue en la misma fila (o se cierra si ya no está)
+  useEffect(() => {
+    setEnMapa((prev) => (prev ? filas.find((f) => f.clave === prev.clave) ?? null : null));
+  }, [filas]);
+
+  // Mismo rango que se ve en la tabla
+  const filtroMapa = useMemo<FiltroPeriodo | null>(
+    () => (periodoResuelto ? { periodo: 'personalizado', desde: aInputFecha(periodoResuelto.desde), hasta: aInputFecha(periodoResuelto.hasta) } : null),
+    [periodoResuelto],
+  );
+  const seleccionMapa = useMemo(
+    () =>
+      !enMapa
+        ? null
+        : clasificar === 'vehiculos'
+          ? { placas: (enMapa.placa ?? enMapa.titulo).toLowerCase() }
+          : { conductores: enMapa.sinConductor ? 'ninguno' : enMapa.ibutton ?? 'ninguno' },
+    [clasificar, enMapa],
+  );
+
+  // Al abrir el panel (o cambiar de fila) se muestra el mapa y la fila elegida queda a la vista
+  const claveEnMapa = enMapa?.clave;
+  useEffect(() => {
+    if (!claveEnMapa) return;
+    const t = setTimeout(() => {
+      panelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      tablaRef.current?.querySelector(`[data-fila="${CSS.escape(claveEnMapa)}"]`)?.scrollIntoView({ block: 'nearest' });
+    }, 50);
+    return () => clearTimeout(t);
+  }, [claveEnMapa]);
+
   return (
-    <div className="flex flex-col gap-3">
-      <section className="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-white shadow-sm">
+    <div className="flex flex-col gap-4">
+      <section className="flex min-w-0 flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
         {/* Vista */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-3 pt-2">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-3 pt-2">
           <div className="flex gap-1">
             {(
               [
@@ -524,8 +559,8 @@ export default function ConduccionEficiente() {
               <button
                 key={id}
                 onClick={() => setVista(id)}
-                className={`-mb-px border-b-2 px-3 pb-2 text-[12.5px] font-semibold transition-colors ${
-                  vista === id ? 'border-[#113EB9] text-[#113EB9]' : 'border-transparent text-slate-500 hover:text-slate-800'
+                className={`-mb-px border-b-2 px-3 pb-2 text-[13px] font-semibold transition-colors ${
+                  vista === id ? 'border-[var(--primary)] text-[var(--primary)]' : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 {label}
@@ -534,14 +569,14 @@ export default function ConduccionEficiente() {
           </div>
           <div className="mb-1.5 flex items-center gap-1">
             <button
-              onClick={() => setConfigAbierta(true)}
-              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              onClick={irAConfiguracion}
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-semibold text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
             >
               <Settings2 size={14} /> Configurar puntaje
             </button>
             <button
               onClick={() => setLeyenda(true)}
-              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-semibold text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
             >
               <BookOpen size={14} /> Leyenda
             </button>
@@ -549,25 +584,25 @@ export default function ConduccionEficiente() {
         </div>
 
         {/* Barra de herramientas */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2.5">
-          <div className="flex h-8 min-w-[200px] flex-1 items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 focus-within:border-[#113EB9] focus-within:bg-white sm:max-w-[260px]">
-            <Search size={14} className="text-slate-400" />
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-3 py-2.5">
+          <div className="flex h-8 min-w-[200px] flex-1 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 focus-within:border-[var(--primary)] focus-within:bg-[var(--bg-surface)] sm:max-w-[260px]">
+            <Search size={14} className="text-[var(--ink-subtle)]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={clasificar === 'vehiculos' ? 'Placa o conductor' : 'Conductor, iButton o placa'}
-              className="h-full w-full bg-transparent text-[12.5px] outline-none placeholder:text-slate-400"
+              className="h-full w-full bg-transparent text-[13px] outline-none placeholder:text-[var(--ink-subtle)]"
             />
             {query && (
-              <button onClick={() => setQuery('')} className="text-slate-400 hover:text-slate-700" title="Limpiar">
+              <button onClick={() => setQuery('')} className="text-[var(--ink-subtle)] hover:text-[var(--ink)]" title="Limpiar">
                 <X size={13} />
               </button>
             )}
           </div>
 
           {/* Periodo */}
-          <label className="relative flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[12.5px] font-semibold text-slate-700">
-            <Calendar size={14} className="text-slate-400" />
+          <label className="relative flex h-8 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-[13px] font-semibold text-[var(--ink)]">
+            <Calendar size={14} className="text-[var(--ink-subtle)]" />
             <select value={periodo} onChange={(e) => cambiarPeriodo(e.target.value as PeriodoApi)} className="cursor-pointer appearance-none bg-transparent pr-5 outline-none">
               {PERIODOS_API.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -575,7 +610,7 @@ export default function ConduccionEficiente() {
                 </option>
               ))}
             </select>
-            <ChevronDown size={13} className="pointer-events-none absolute right-2 text-slate-400" />
+            <ChevronDown size={13} className="pointer-events-none absolute right-2 text-[var(--ink-subtle)]" />
           </label>
           {periodo === 'personalizado' && (
             <form
@@ -583,7 +618,7 @@ export default function ConduccionEficiente() {
                 e.preventDefault();
                 aplicarRango();
               }}
-              className="flex items-center gap-1.5 text-[12px] text-slate-500"
+              className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]"
             >
               <input
                 type="datetime-local"
@@ -591,7 +626,7 @@ export default function ConduccionEficiente() {
                 max={`${hoyIso()}T23:59`}
                 onChange={(e) => setDesde(e.target.value)}
                 title="Desde (hora de Perú)"
-                className="h-8 rounded-md border border-slate-200 px-2 text-[12.5px] text-slate-700 outline-none focus:border-[#113EB9]"
+                className="h-8 rounded-md border border-[var(--border)] px-2 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
               />
               a
               <input
@@ -600,23 +635,23 @@ export default function ConduccionEficiente() {
                 max={`${hoyIso()}T23:59`}
                 onChange={(e) => setHasta(e.target.value)}
                 title="Hasta (incluye todo ese minuto)"
-                className="h-8 rounded-md border border-slate-200 px-2 text-[12.5px] text-slate-700 outline-none focus:border-[#113EB9]"
+                className="h-8 rounded-md border border-[var(--border)] px-2 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
               />
               <button
                 type="submit"
                 disabled={!!errorRango || cargando}
-                className={`h-8 rounded-md px-3 text-[12.5px] font-semibold disabled:opacity-50 ${
-                  rangoPendiente ? 'bg-[#113EB9] text-white hover:bg-[#0e34a0]' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                className={`h-8 rounded-md px-3 text-[13px] font-semibold disabled:opacity-50 ${
+                  rangoPendiente ? 'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)]' : 'border border-[var(--border)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 Aplicar
               </button>
             </form>
           )}
-          {periodoResuelto && !errorRango && !rangoPendiente && <span className="text-[12px] font-medium text-slate-500">{etiquetaPeriodo(periodoResuelto)}</span>}
+          {periodoResuelto && !errorRango && !rangoPendiente && <span className="text-[12px] font-medium text-[var(--ink-muted)]">{etiquetaPeriodo(periodoResuelto)}</span>}
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+            <label className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-subtle)]">
               Clasificar por
               <select
                 value={clasificar}
@@ -624,7 +659,7 @@ export default function ConduccionEficiente() {
                   setClasificar(e.target.value as Clasificar);
                   setPlaca('');
                 }}
-                className="h-8 cursor-pointer rounded-md border border-slate-200 bg-white px-2 text-[12.5px] font-semibold normal-case tracking-normal text-slate-700 outline-none focus:border-[#113EB9]"
+                className="h-8 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 text-[13px] font-semibold normal-case tracking-normal text-[var(--ink)] outline-none focus:border-[var(--primary)]"
               >
                 <option value="vehiculos">Vehículos</option>
                 <option value="conductores">Conductores</option>
@@ -634,17 +669,17 @@ export default function ConduccionEficiente() {
             <Desplegable
               boton={(abierto) => (
                 <span
-                  className={`flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12.5px] font-semibold ${
-                    filtrosActivos || abierto ? 'border-[#113EB9] bg-blue-50 text-[#113EB9]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  className={`flex h-8 items-center gap-1.5 rounded-md border px-3 text-[13px] font-semibold ${
+                    filtrosActivos || abierto ? 'border-[var(--primary)] bg-[var(--primary-subtle)] text-[var(--primary)]' : 'border-[var(--border)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]'
                   }`}
                 >
                   <SlidersHorizontal size={14} /> Filtro
-                  {filtrosActivos > 0 && <span className="rounded-full bg-[#113EB9] px-1.5 text-[10.5px] leading-4 text-white">{filtrosActivos}</span>}
+                  {filtrosActivos > 0 && <span className="rounded-full bg-[var(--primary)] px-1.5 text-[12px] leading-4 text-[var(--on-primary)]">{filtrosActivos}</span>}
                 </span>
               )}
             >
               <div className="w-[260px] p-3">
-                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">Estado</p>
+                <p className="mb-1.5 text-[12px] font-medium text-[var(--ink-subtle)]">Estado</p>
                 <div className="mb-3 flex flex-col gap-1">
                   {(
                     [
@@ -652,17 +687,17 @@ export default function ConduccionEficiente() {
                       ['atencion', `Solo con puntaje menor a ${PUNTAJE_ATENCION}`],
                     ] as const
                   ).map(([id, label]) => (
-                    <label key={id} className="flex cursor-pointer items-center gap-2 text-[12.5px] text-slate-700">
-                      <input type="radio" checked={estado === id} onChange={() => setEstado(id)} className="accent-[#113EB9]" />
+                    <label key={id} className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--ink)]">
+                      <input type="radio" checked={estado === id} onChange={() => setEstado(id)} className="accent-[var(--primary)]" />
                       {label}
                     </label>
                   ))}
                 </div>
-                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">Vehículo</p>
+                <p className="mb-1.5 text-[12px] font-medium text-[var(--ink-subtle)]">Vehículo</p>
                 <select
                   value={placa}
                   onChange={(e) => setPlaca(e.target.value)}
-                  className="mb-3 h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-[12.5px] text-slate-700 outline-none focus:border-[#113EB9]"
+                  className="mb-3 h-8 w-full rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
                 >
                   <option value="">Todos los vehículos</option>
                   {placas.map((p) => (
@@ -671,8 +706,8 @@ export default function ConduccionEficiente() {
                     </option>
                   ))}
                 </select>
-                <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-slate-700">
-                  <input type="checkbox" checked={ocultarSinActividad} onChange={(e) => setOcultarSinActividad(e.target.checked)} className="accent-[#113EB9]" />
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--ink)]">
+                  <input type="checkbox" checked={ocultarSinActividad} onChange={(e) => setOcultarSinActividad(e.target.checked)} className="accent-[var(--primary)]" />
                   Ocultar sin actividad (0 km)
                 </label>
                 {filtrosActivos > 0 && (
@@ -682,7 +717,7 @@ export default function ConduccionEficiente() {
                       setOcultarSinActividad(false);
                       setPlaca('');
                     }}
-                    className="mt-3 text-[12px] font-semibold text-[#113EB9] hover:underline"
+                    className="mt-3 text-[12px] font-semibold text-[var(--primary)] hover:underline"
                   >
                     Quitar filtros
                   </button>
@@ -696,7 +731,7 @@ export default function ConduccionEficiente() {
                 <span
                   title="Columnas"
                   className={`flex h-8 w-8 items-center justify-center rounded-md border ${
-                    abierto ? 'border-[#113EB9] bg-blue-50 text-[#113EB9]' : 'border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+                    abierto ? 'border-[var(--primary)] bg-[var(--primary-subtle)] text-[var(--primary)]' : 'border-[var(--border)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <Columns3 size={15} />
@@ -704,15 +739,15 @@ export default function ConduccionEficiente() {
               )}
             >
               <div className="max-h-[360px] w-[270px] overflow-y-auto p-2">
-                <p className="px-1.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Columnas visibles</p>
+                <p className="px-1.5 pb-1 text-[12px] font-medium text-[var(--ink-subtle)]">Columnas visibles</p>
                 {cols
                   .filter((c) => !c.fija)
                   .map((c) => {
                     const Icono = c.icono;
                     return (
-                      <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[12.5px] text-slate-700 hover:bg-slate-50">
-                        <input type="checkbox" checked={!ocultas.has(c.id)} onChange={() => alternarColumna(c.id)} className="accent-[#113EB9]" />
-                        {Icono && <Icono size={14} className="text-slate-400" />}
+                      <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[13px] text-[var(--ink)] hover:bg-[var(--bg-subtle)]">
+                        <input type="checkbox" checked={!ocultas.has(c.id)} onChange={() => alternarColumna(c.id)} className="accent-[var(--primary)]" />
+                        {Icono && <Icono size={14} className="text-[var(--ink-subtle)]" />}
                         <span className="truncate">{c.titulo}</span>
                       </label>
                     );
@@ -724,7 +759,7 @@ export default function ConduccionEficiente() {
               onClick={recargar}
               disabled={cargando}
               title="Actualizar"
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-50"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)] disabled:opacity-50"
             >
               <RefreshCw size={14} className={cargando ? 'animate-spin' : ''} />
             </button>
@@ -732,22 +767,25 @@ export default function ConduccionEficiente() {
               onClick={exportar}
               disabled={!filas.length || descargando || cargando}
               title={descargando ? 'Preparando el Excel…' : `Descargar Excel (${vista === 'simple' ? 'vista simplificada' : 'vista detallada'})`}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)] disabled:opacity-40"
             >
-              {descargando ? <Loader2 size={15} className="animate-spin text-[#113EB9]" /> : <Download size={15} />}
+              {descargando ? <Loader2 size={15} className="animate-spin text-[var(--primary)]" /> : <Download size={15} />}
             </button>
           </div>
         </div>
 
         {(errorRango || error) && (
-          <div className="flex items-center gap-1.5 border-b border-red-200 bg-red-50 px-4 py-1.5 text-[12.5px] font-medium text-red-700">
+          <div className="flex items-center gap-1.5 border-b border-[var(--danger-subtle)] bg-[var(--danger-subtle)] px-4 py-1.5 text-[13px] font-medium text-[var(--danger)]">
             <CircleAlert size={14} /> {errorRango || error}
           </div>
         )}
 
         {/* Tabla */}
-        <div className="relative max-h-[calc(100vh-290px)] min-h-[260px] overflow-auto">
-          <table className="w-full border-separate border-spacing-0 text-[12.5px]">
+        <div
+          ref={tablaRef}
+          className={`relative overflow-auto ${enMapa ? 'max-h-[30vh] min-h-[150px]' : 'max-h-[calc(100vh-318px)] min-h-[260px]'}`}
+        >
+          <table className="w-full border-separate border-spacing-0 text-[13px]">
             <thead className="sticky top-0 z-10">
               <tr>
                 {visibles.map((c) => {
@@ -757,18 +795,18 @@ export default function ConduccionEficiente() {
                     <th
                       key={c.id}
                       title={c.titulo}
-                      className={`border-b border-slate-200 bg-slate-50 px-2.5 py-2 align-bottom font-semibold text-slate-600 ${c.ancho} ${c.ancho.includes('sticky') ? 'z-[2]' : ''} ${
+                      className={`border-b border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2 align-bottom font-semibold text-[var(--ink-muted)] ${c.ancho} ${c.ancho.includes('sticky') ? 'z-[2]' : ''} ${
                         c.alinear === 'right' ? 'text-right' : c.alinear === 'center' ? 'text-center' : 'text-left'
                       }`}
                     >
                       <button
                         onClick={() => ordenarPor(c.id)}
-                        className={`inline-flex items-end gap-1 hover:text-slate-900 ${activo ? 'text-[#113EB9]' : ''} ${c.alinear === 'right' ? 'flex-row-reverse' : ''}`}
+                        className={`inline-flex items-end gap-1 hover:text-[var(--ink)] ${activo ? 'text-[var(--primary)]' : ''} ${c.alinear === 'right' ? 'flex-row-reverse' : ''}`}
                       >
                         {Icono ? (
                           <span className="flex flex-col items-start gap-0.5">
-                            <Icono size={17} strokeWidth={2} className={activo ? 'text-[#113EB9]' : 'text-slate-500'} />
-                            <span className="whitespace-nowrap text-[11px] leading-none">{c.corto}</span>
+                            <Icono size={17} strokeWidth={2} className={activo ? 'text-[var(--primary)]' : 'text-[var(--ink-muted)]'} />
+                            <span className="whitespace-nowrap text-[12px] leading-none">{c.corto}</span>
                           </span>
                         ) : (
                           <span className="whitespace-nowrap">{c.corto ?? c.titulo}</span>
@@ -782,11 +820,11 @@ export default function ConduccionEficiente() {
             </thead>
             <tbody>
               {lista.map((f) => (
-                <tr key={f.clave} onClick={() => setDetalle(f)} className="group cursor-pointer" title="Ver el detalle">
+                <tr key={f.clave} data-fila={f.clave} onClick={() => setEnMapa(f)} className="group cursor-pointer" title="Ver sus eventos en el mapa">
                   {visibles.map((c) => (
                     <td
                       key={c.id}
-                      className={`border-b border-slate-100 bg-white px-2.5 py-1.5 group-hover:bg-[#eef3ff] ${c.ancho.includes('sticky') ? c.ancho : ''} ${
+                      className={`border-b border-[var(--border)] px-2.5 py-1.5 ${enMapa?.clave === f.clave ? 'bg-[var(--primary-subtle)]' : 'bg-[var(--bg-surface)] group-hover:bg-[var(--bg-subtle)]'} ${c.ancho.includes('sticky') ? c.ancho : ''} ${
                         c.alinear === 'right' ? 'text-right' : c.alinear === 'center' ? 'text-center' : 'text-left'
                       }`}
                     >
@@ -797,7 +835,7 @@ export default function ConduccionEficiente() {
               ))}
               {!lista.length && !cargando && (
                 <tr>
-                  <td colSpan={visibles.length} className="px-4 py-12 text-center text-[13px] text-slate-500">
+                  <td colSpan={visibles.length} className="px-4 py-12 text-center text-[13px] text-[var(--ink-muted)]">
                     {error
                       ? 'No se pudieron cargar los datos.'
                       : filas.length
@@ -815,14 +853,14 @@ export default function ConduccionEficiente() {
                   {visibles.map((c) => (
                     <td
                       key={c.id}
-                      className={`border-t border-slate-200 bg-slate-50 px-2.5 py-2 font-semibold ${c.ancho.includes('sticky') ? c.ancho : ''} ${
+                      className={`border-t border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2 font-semibold ${c.ancho.includes('sticky') ? c.ancho : ''} ${
                         c.alinear === 'right' ? 'text-right' : c.alinear === 'center' ? 'text-center' : 'text-left'
                       }`}
                     >
                       {c.id === 'nombre' ? (
-                        <span className="text-slate-700">Total</span>
+                        <span className="text-[var(--ink)]">Total</span>
                       ) : c.id === 'otros' ? (
-                        <span className="text-[11.5px] font-normal text-slate-500">
+                        <span className="text-[12px] font-normal text-[var(--ink-muted)]">
                           {lista.length} {clasificar === 'vehiculos' ? 'vehículos' : 'filas'}
                         </span>
                       ) : c.id === 'estado' ? null : (
@@ -835,20 +873,20 @@ export default function ConduccionEficiente() {
             )}
           </table>
           {cargando && (
-            <div className="pointer-events-none absolute inset-0 flex items-start justify-center bg-white/60 pt-16">
-              <span className="flex items-center gap-2 rounded-md bg-white px-3 py-1.5 text-[12.5px] text-slate-600 shadow">
-                <Loader2 size={15} className="animate-spin text-[#113EB9]" /> Cargando…
+            <div className="pointer-events-none absolute inset-0 flex items-start justify-center bg-[var(--bg-surface)] pt-16">
+              <span className="flex items-center gap-2 rounded-md bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] text-[var(--ink-muted)] shadow">
+                <Loader2 size={15} className="animate-spin text-[var(--primary)]" /> Cargando…
               </span>
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 px-3 py-2 text-[11.5px] text-slate-500">
-          <span>Clic en una fila para ver el detalle</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--border)] px-3 py-2 text-[12px] text-[var(--ink-muted)]">
+          <span>Clic en una fila para ver sus eventos en el mapa</span>
           <span className="flex items-center gap-1">
-            <TriangleAlert size={13} className="text-red-500" /> Puntaje menor a {PUNTAJE_ATENCION}
+            <TriangleAlert size={13} className="text-[var(--danger)]" /> Puntaje menor a {PUNTAJE_ATENCION}
           </span>
           <span className="flex items-center gap-1">
-            <Info size={13} className="text-sky-600" /> Menos de {config.kmMinimo} km: sin puntaje
+            <Info size={13} className="text-[var(--primary)]" /> Menos de {config.kmMinimo} km: sin puntaje
           </span>
           {consultadoEn && (
             <span className="ml-auto">
@@ -856,22 +894,44 @@ export default function ConduccionEficiente() {
             </span>
           )}
         </div>
+
+        {/* Panel inferior con los eventos de la fila elegida */}
+        {enMapa && filtroMapa && seleccionMapa && codusuario && (
+          <div ref={panelRef} className="border-t border-[var(--border)] p-2">
+            <MapaEventos
+              codusuario={codusuario}
+              filtro={filtroMapa}
+              seleccion={seleccionMapa}
+              alto="max(320px, calc(100vh - 30vh - 330px))"
+              titulo={
+                <>
+                  {enMapa.titulo}
+                  {enMapa.otros.length > 0 && <span className="font-normal text-[var(--ink-muted)]"> | {enMapa.otros.join(', ')}</span>}
+                </>
+              }
+              acciones={
+                <>
+                  <button
+                    onClick={() => setDetalle(enMapa)}
+                    className="flex h-7 items-center gap-1.5 rounded-md border border-[var(--primary)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-semibold text-[var(--primary)] hover:bg-[var(--primary-subtle)]"
+                  >
+                    <BookOpen size={13} /> Ver detalle
+                  </button>
+                  <button
+                    onClick={() => setEnMapa(null)}
+                    className="flex h-7 items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-semibold text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+                  >
+                    <X size={13} /> Cerrar
+                  </button>
+                </>
+              }
+            />
+          </div>
+        )}
       </section>
 
       {detalle && <DetalleFila fila={detalle} clasificar={clasificar} periodo={periodoResuelto} flota={flota} config={config} onClose={() => setDetalle(null)} />}
       {leyenda && <Leyenda config={config} onClose={() => setLeyenda(false)} />}
-      {configAbierta && (
-        <ConfigModal
-          codusuario={codusuario}
-          inicial={config}
-          onClose={() => setConfigAbierta(false)}
-          onGuardado={(c) => {
-            setConfig(c);
-            setConfigAbierta(false);
-            recargar();
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -886,13 +946,13 @@ function Celda({ id, f, clasificar, vista, config }: { id: ColId; f: Fila; clasi
     if (f.puntos !== null && f.puntos < PUNTAJE_ATENCION)
       return (
         <span title={`Puntaje menor a ${PUNTAJE_ATENCION}`}>
-          <TriangleAlert size={15} className="mx-auto text-red-500" />
+          <TriangleAlert size={15} className="mx-auto text-[var(--danger)]" />
         </span>
       );
     if (f.puntos === null && !sinActividad)
       return (
         <span title={`Menos de ${config.kmMinimo} km en el periodo: sin puntaje`}>
-          <Info size={15} className="mx-auto text-sky-600" />
+          <Info size={15} className="mx-auto text-[var(--primary)]" />
         </span>
       );
     return null;
@@ -900,17 +960,17 @@ function Celda({ id, f, clasificar, vista, config }: { id: ColId; f: Fila; clasi
   if (id === 'nombre') {
     if (clasificar === 'vehiculos')
       return (
-        <span className={`flex w-[130px] items-center gap-2 font-semibold ${sinActividad ? 'text-slate-400' : 'text-slate-800'}`}>
-          <CarFront size={14} className="flex-shrink-0 text-slate-400" />
+        <span className={`flex w-[130px] items-center gap-2 font-semibold ${sinActividad ? 'text-[var(--ink-subtle)]' : 'text-[var(--ink)]'}`}>
+          <CarFront size={14} className="flex-shrink-0 text-[var(--ink-subtle)]" />
           {f.titulo}
         </span>
       );
     return (
       <span
-        className={`flex items-center gap-1.5 truncate ${vista === 'simple' ? 'w-[280px]' : 'w-[210px]'} ${f.sinConductor ? 'italic text-slate-500' : 'font-semibold text-slate-800'}`}
+        className={`flex items-center gap-1.5 truncate ${vista === 'simple' ? 'w-[280px]' : 'w-[210px]'} ${f.sinConductor ? 'italic text-[var(--ink-muted)]' : 'font-semibold text-[var(--ink)]'}`}
         title={f.sinConductor ? 'Actividad sin llave iButton' : f.noRegistrado ? 'Llave iButton leída pero no registrada en Conductores' : f.titulo}
       >
-        {f.noRegistrado && <KeyRound size={13} className="flex-shrink-0 text-amber-500" />}
+        {f.noRegistrado && <KeyRound size={13} className="flex-shrink-0 text-[var(--warning)]" />}
         <span className="truncate">{f.titulo}</span>
       </span>
     );
@@ -918,7 +978,7 @@ function Celda({ id, f, clasificar, vista, config }: { id: ColId; f: Fila; clasi
   if (id === 'otros') {
     const t = f.otros.join(', ');
     return (
-      <span className={`block truncate text-slate-600 ${vista === 'simple' ? 'max-w-[260px]' : 'max-w-[130px]'}`} title={t}>
+      <span className={`block truncate text-[var(--ink-muted)] ${vista === 'simple' ? 'max-w-[260px]' : 'max-w-[130px]'}`} title={t}>
         {t || '—'}
       </span>
     );
@@ -926,7 +986,7 @@ function Celda({ id, f, clasificar, vista, config }: { id: ColId; f: Fila; clasi
   if (id === 'puntos') {
     if (f.puntos === null)
       return (
-        <span className="text-slate-400" title={sinActividad ? 'Sin actividad en el periodo' : `Menos de ${config.kmMinimo} km`}>
+        <span className="text-[var(--ink-subtle)]" title={sinActividad ? 'Sin actividad en el periodo' : `Menos de ${config.kmMinimo} km`}>
           --
         </span>
       );
@@ -934,31 +994,31 @@ function Celda({ id, f, clasificar, vista, config }: { id: ColId; f: Fila; clasi
     return (
       <span className="flex items-center gap-2" title={`${nf(f.puntos, 1)} de 10 · ${ETIQUETA_PUNTOS[n]}`}>
         <Barra pct={f.puntos * 10} color={COLOR[n]} ancho={vista === 'simple' ? 110 : 64} />
-        <span className={`w-7 text-right font-bold tabular-nums ${TEXTO_NIVEL[n]}`}>{nf(f.puntos, 1)}</span>
+        <span className={`w-7 text-right font-semibold tv-num ${TEXTO_NIVEL[n]}`}>{nf(f.puntos, 1)}</span>
       </span>
     );
   }
-  if (id === 'km') return <span className={`tabular-nums ${sinActividad ? 'text-slate-400' : 'text-slate-700'}`}>{nf(f.km, 2)} km</span>;
-  if (id === 'tiempo') return <span className={`tabular-nums ${sinActividad ? 'text-slate-400' : 'text-slate-700'}`}>{hhmm(f.tiempoConduccionSeg)}</span>;
+  if (id === 'km') return <span className={`tv-num ${sinActividad ? 'text-[var(--ink-subtle)]' : 'text-[var(--ink)]'}`}>{nf(f.km, 2)} km</span>;
+  if (id === 'tiempo') return <span className={`tv-num ${sinActividad ? 'text-[var(--ink-subtle)]' : 'text-[var(--ink)]'}`}>{hhmm(f.tiempoConduccionSeg)}</span>;
   if (id === 'consumo')
     return f.consumoMedioKmGal === null ? (
-      <span className="text-slate-400" title="Sin datos de combustible">
+      <span className="text-[var(--ink-subtle)]" title="Sin datos de combustible">
         --
       </span>
     ) : (
-      <span className="tabular-nums text-slate-700">{nf(f.consumoMedioKmGal, 2)} km/gal</span>
+      <span className="tv-num text-[var(--ink)]">{nf(f.consumoMedioKmGal, 2)} km/gal</span>
     );
   if (id === 'consumoTotal' || id === 'velPromedio' || id === 'bajoRpm' || id === 'ralentiPct') {
     const t = textoExtra(id, f);
-    return t === null ? <span className="text-slate-400">--</span> : <span className="whitespace-nowrap tabular-nums text-slate-700">{t}</span>;
+    return t === null ? <span className="text-[var(--ink-subtle)]">--</span> : <span className="whitespace-nowrap tv-num text-[var(--ink)]">{t}</span>;
   }
 
   const ind = INDICADORES.find((i) => i.id === id)!;
   const v = ind.valor(f);
-  if (sinActividad) return <span className="text-slate-300">{valorIndicador(ind, f)}</span>;
+  if (sinActividad) return <span className="text-[var(--ink-subtle)]">{valorIndicador(ind, f)}</span>;
   if (ind.informativo)
     return (
-      <span className="whitespace-nowrap text-[11.5px] tabular-nums text-slate-600" title={`${ind.nombre}: ${valorIndicador(ind, f)}. ${AVISO_RALENTI}`}>
+      <span className="whitespace-nowrap text-[12px] tv-num text-[var(--ink-muted)]" title={`${ind.nombre}: ${valorIndicador(ind, f)}. ${AVISO_RALENTI}`}>
         {valorIndicador(ind, f)}
       </span>
     );
@@ -975,7 +1035,7 @@ function Celda({ id, f, clasificar, vista, config }: { id: ColId; f: Fila; clasi
   return (
     <span className="flex items-center gap-1.5" title={detalleTitulo}>
       <Barra pct={n ? n.nota * 10 : 0} color={n ? COLOR[n.nivel] : COLOR_SIN_NOTA} ancho={34} />
-      <span className={`whitespace-nowrap text-[11.5px] tabular-nums ${!n || n.nivel === 'bueno' ? 'text-slate-500' : TEXTO_NIVEL[n.nivel]}`}>{valorIndicador(ind, f)}</span>
+      <span className={`whitespace-nowrap text-[12px] tv-num ${!n || n.nivel === 'bueno' ? 'text-[var(--ink-muted)]' : TEXTO_NIVEL[n.nivel]}`}>{valorIndicador(ind, f)}</span>
     </span>
   );
 }
@@ -990,7 +1050,7 @@ function textoExtra(id: ExtraId, f: MetricasEficiencia): string | null {
 
 function Barra({ pct, color, ancho }: { pct: number; color: string; ancho: number }) {
   return (
-    <span className="block h-1.5 flex-shrink-0 overflow-hidden rounded-full bg-slate-200" style={{ width: ancho }}>
+    <span className="block h-1.5 flex-shrink-0 overflow-hidden rounded-full bg-[var(--border)]" style={{ width: ancho }}>
       <span className="block h-full rounded-full" style={{ width: `${Math.max(6, Math.min(100, pct))}%`, backgroundColor: color }} />
     </span>
   );
@@ -1022,13 +1082,13 @@ function Desplegable({ boton, children, alinear = 'left' }: { boton: (abierto: b
         {boton(abierto)}
       </button>
       {abierto && (
-        <div className={`absolute top-[calc(100%+6px)] z-30 rounded-lg border border-slate-200 bg-white shadow-xl ${alinear === 'right' ? 'right-0' : 'left-0'}`}>{children}</div>
+        <div className={`absolute top-[calc(100%+6px)] z-30 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-lg ${alinear === 'right' ? 'right-0' : 'left-0'}`}>{children}</div>
       )}
     </div>
   );
 }
 
-function Modal({
+export function Modal({
   titulo,
   subtitulo,
   onClose,
@@ -1050,18 +1110,18 @@ function Modal({
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/40 p-3" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`flex max-h-[92vh] w-full ${ancho} flex-col overflow-hidden rounded-xl bg-white shadow-2xl`} style={{ fontFamily: FONT }}>
-        <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+      <div className={`flex max-h-[92vh] w-full ${ancho} flex-col overflow-hidden rounded-lg bg-[var(--bg-surface)] shadow-lg`} style={{ fontFamily: FONT }}>
+        <header className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-3.5">
           <div className="min-w-0">
-            <h3 className="truncate text-[15px] font-bold text-slate-900">{titulo}</h3>
-            {subtitulo && <div className="mt-0.5 text-[12px] text-slate-500">{subtitulo}</div>}
+            <h3 className="truncate text-[15px] font-semibold text-[var(--ink)]">{titulo}</h3>
+            {subtitulo && <div className="mt-0.5 text-[12px] text-[var(--ink-muted)]">{subtitulo}</div>}
           </div>
-          <button onClick={onClose} title="Cerrar" className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+          <button onClick={onClose} title="Cerrar" className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]">
             <X size={16} />
           </button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {pie && <footer className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">{pie}</footer>}
+        {pie && <footer className="flex items-center justify-end gap-2 border-t border-[var(--border)] px-5 py-3">{pie}</footer>}
       </div>
     </div>
   );
@@ -1118,26 +1178,26 @@ function DetalleFila({
       }
     >
       <div className="grid gap-4 md:grid-cols-[230px_1fr]">
-        <div className="flex flex-col gap-3">
-          <div className="rounded-lg border border-slate-200 p-3 text-center">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Puntos de conducción</p>
+        <div className="flex flex-col gap-4">
+          <div className="rounded-lg border border-[var(--border)] p-3 text-center">
+            <p className="text-[12px] font-medium text-[var(--ink-muted)]">Puntos de conducción</p>
             {fila.puntos !== null && n ? (
               <>
-                <p className={`mt-1 text-[40px] font-bold leading-none tabular-nums ${TEXTO_NIVEL[n]}`}>
+                <p className={`mt-1 text-[40px] font-semibold leading-none tv-num ${TEXTO_NIVEL[n]}`}>
                   {nf(fila.puntos, 1)}
-                  <span className="text-[14px] font-semibold text-slate-400"> / 10</span>
+                  <span className="text-[14px] font-semibold text-[var(--ink-subtle)]"> / 10</span>
                 </p>
-                <p className={`mt-1 text-[12.5px] font-semibold ${TEXTO_NIVEL[n]}`}>{ETIQUETA_PUNTOS[n]}</p>
+                <p className={`mt-1 text-[13px] font-semibold ${TEXTO_NIVEL[n]}`}>{ETIQUETA_PUNTOS[n]}</p>
                 {dif !== null && (
-                  <p className="mt-1.5 text-[11.5px] text-slate-500">
+                  <p className="mt-1.5 text-[12px] text-[var(--ink-muted)]">
                     {dif === 0 ? 'Igual que' : `${dif > 0 ? '+' : ''}${nf(dif, 1)} vs.`} el total de la flota ({nf(flota.puntos!, 1)})
                   </p>
                 )}
               </>
             ) : (
               <>
-                <p className="mt-1 text-[40px] font-bold leading-none text-slate-300">--</p>
-                <p className="mt-2 text-[11.5px] text-slate-500">
+                <p className="mt-1 text-[40px] font-semibold leading-none text-[var(--ink-subtle)]">--</p>
+                <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
                   {fila.km <= 0 ? 'Sin actividad en el periodo.' : `Recorrió menos de ${config.kmMinimo} km: no se calcula el puntaje.`}
                 </p>
               </>
@@ -1156,18 +1216,18 @@ function DetalleFila({
                 ['Ralentí total', duracionCorta(fila.ralentiSeg)],
               ] as const
             ).map(([k, v]) => (
-              <div key={k} className="rounded-md bg-slate-50 px-2 py-1.5">
-                <dt className="text-[10.5px] text-slate-500">{k}</dt>
-                <dd className="font-semibold tabular-nums text-slate-800">{v}</dd>
+              <div key={k} className="rounded-md bg-[var(--bg-subtle)] px-2 py-1.5">
+                <dt className="text-[12px] text-[var(--ink-muted)]">{k}</dt>
+                <dd className="font-semibold tv-num text-[var(--ink)]">{v}</dd>
               </div>
             ))}
           </dl>
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
             <table className="w-full text-[12px]">
-              <thead className="bg-slate-50 text-slate-500">
+              <thead className="bg-[var(--bg-subtle)] text-[var(--ink-muted)]">
                 <tr>
                   <th className="px-2.5 py-1.5 text-left font-semibold">Indicador</th>
                   <th className="px-2.5 py-1.5 text-right font-semibold">Total</th>
@@ -1182,28 +1242,28 @@ function DetalleFila({
                   const v = i.valor(fila);
                   const nv = notaIndicador(i, fila);
                   return (
-                    <tr key={i.id} className="border-t border-slate-100">
+                    <tr key={i.id} className="border-t border-[var(--border)]">
                       <td className="px-2.5 py-1.5">
-                        <span className="flex items-center gap-2 whitespace-nowrap text-slate-700">
-                          <Icono size={14} className="flex-shrink-0 text-slate-400" />
+                        <span className="flex items-center gap-2 whitespace-nowrap text-[var(--ink)]">
+                          <Icono size={14} className="flex-shrink-0 text-[var(--ink-subtle)]" />
                           {i.nombre}
                         </span>
                       </td>
-                      <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums text-slate-800">{valorIndicador(i, fila)}</td>
-                      <td className="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-slate-500">
+                      <td className="px-2.5 py-1.5 text-right font-semibold tv-num text-[var(--ink)]">{valorIndicador(i, fila)}</td>
+                      <td className="whitespace-nowrap px-2.5 py-1.5 text-right tv-num text-[var(--ink-muted)]">
                         {!i.tiempo && !i.informativo && fila.km > 0 ? nf((v * 100) / fila.km, 2) : '—'}
                       </td>
-                      <td className={`whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums ${nv ? TEXTO_NIVEL[nv.nivel] : 'text-slate-300'}`}>
+                      <td className={`whitespace-nowrap px-2.5 py-1.5 text-right tv-num ${nv ? TEXTO_NIVEL[nv.nivel] : 'text-[var(--ink-subtle)]'}`}>
                         {i.pts && fila.km > 0 ? `${nf(descuento(i, fila, config), 2)} pts` : '—'}
                       </td>
                       <td className="px-2.5 py-1.5">
                         {nv ? (
                           <span className="flex items-center gap-1.5" title={ETIQUETA_NOTA[nv.nivel]}>
                             <Barra pct={nv.nota * 10} color={COLOR[nv.nivel]} ancho={48} />
-                            <span className={`w-4 text-right font-semibold tabular-nums ${TEXTO_NIVEL[nv.nivel]}`}>{nf(nv.nota)}</span>
+                            <span className={`w-4 text-right font-semibold tv-num ${TEXTO_NIVEL[nv.nivel]}`}>{nf(nv.nota)}</span>
                           </span>
                         ) : (
-                          <span className="text-slate-300" title={i.informativo ? 'Informativo, sin nota' : 'Sin nota en este periodo'}>
+                          <span className="text-[var(--ink-subtle)]" title={i.informativo ? 'Informativo, sin nota' : 'Sin nota en este periodo'}>
                             —
                           </span>
                         )}
@@ -1212,30 +1272,30 @@ function DetalleFila({
                   );
                 })}
                 {fila.km > 0 && (
-                  <tr className="border-t border-slate-200 bg-slate-50">
-                    <td className="px-2.5 py-1.5 font-semibold text-slate-700" colSpan={3}>
+                  <tr className="border-t border-[var(--border)] bg-[var(--bg-subtle)]">
+                    <td className="px-2.5 py-1.5 font-semibold text-[var(--ink)]" colSpan={3}>
                       Descuento total
                     </td>
-                    <td className="px-2.5 py-1.5 text-right font-bold tabular-nums text-slate-800">{nf(descuentoTotal, 2)} pts</td>
+                    <td className="px-2.5 py-1.5 text-right font-semibold tv-num text-[var(--ink)]">{nf(descuentoTotal, 2)} pts</td>
                     <td />
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[12px] text-[var(--ink-muted)]">
             La nota de 1 a 10 de cada indicador da el color: 8–10 verde, 5–7 naranja, 1–4 rojo. El puntaje solo descuenta frenadas, aceleraciones, giros
             y excesos (baja y alta velocidad descuentan igual; el límite es {config.velAltaKmh} km/h). {AVISO_RALENTI}
           </p>
 
-          <div className="rounded-lg border border-slate-200 p-3">
-            <p className="mb-1.5 text-[12px] font-bold text-slate-800">Recomendaciones</p>
+          <div className="rounded-lg border border-[var(--border)] p-3">
+            <p className="mb-1.5 text-[12px] font-semibold text-[var(--ink)]">Recomendaciones</p>
             {aMejorar.length ? (
               <ul className="flex flex-col gap-1.5">
                 {aMejorar.map(({ i, n: nota }) => {
                   const Icono = i.icono;
                   return (
-                    <li key={i.id} className="flex items-start gap-2 text-[12px] text-slate-700">
+                    <li key={i.id} className="flex items-start gap-2 text-[12px] text-[var(--ink)]">
                       <Icono size={14} className="mt-px flex-shrink-0" style={{ color: COLOR[nota.nivel] }} />
                       <span>
                         <b>{i.nombre}:</b> {CONSEJOS[i.id]}
@@ -1245,7 +1305,7 @@ function DetalleFila({
                 })}
               </ul>
             ) : (
-              <p className="text-[12px] text-slate-600">{fila.km > 0 ? 'Todos los indicadores están dentro de lo aceptable.' : 'Sin actividad en el periodo.'}</p>
+              <p className="text-[12px] text-[var(--ink-muted)]">{fila.km > 0 ? 'Todos los indicadores están dentro de lo aceptable.' : 'Sin actividad en el periodo.'}</p>
             )}
           </div>
         </div>
@@ -1261,17 +1321,17 @@ function DetalleFila({
 function Leyenda({ config, onClose }: { config: ConfigPuntaje; onClose: () => void }) {
   return (
     <Modal titulo="Leyenda de conducción eficiente" subtitulo="Qué muestra cada columna y cómo se calcula el puntaje" onClose={onClose} ancho="max-w-[720px]">
-      <div className="overflow-hidden rounded-lg border border-slate-200">
+      <div className="overflow-hidden rounded-lg border border-[var(--border)]">
         {INDICADORES.map((i, idx) => {
           const Icono = i.icono;
           return (
-            <div key={i.id} className={`flex items-center gap-3 px-3 py-2.5 ${idx ? 'border-t border-slate-100' : ''}`}>
-              <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-[#113EB9] text-white">
+            <div key={i.id} className={`flex items-center gap-3 px-3 py-2.5 ${idx ? 'border-t border-[var(--border)]' : ''}`}>
+              <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-[var(--primary)] text-[var(--on-primary)]">
                 <Icono size={16} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-slate-800">{i.nombre}</p>
-                <p className="text-[12px] text-slate-600">
+                <p className="text-[13px] font-semibold text-[var(--ink)]">{i.nombre}</p>
+                <p className="text-[12px] text-[var(--ink-muted)]">
                   {(i.id === 'acelBaja' || i.id === 'frenoBajo') && `Por debajo de ${config.velAltaKmh} km/h. `}
                   {(i.id === 'acelAlta' || i.id === 'frenoAlto') && `Desde ${config.velAltaKmh} km/h. `}
                   {i.id === 'rpm' && `Tiempo con el motor sobre ${nf(config.rpmMax)} RPM. `}
@@ -1285,8 +1345,8 @@ function Leyenda({ config, onClose }: { config: ConfigPuntaje; onClose: () => vo
           );
         })}
       </div>
-      <div className="mt-3 rounded-lg bg-slate-50 p-3 text-[12px] text-slate-600">
-        <p className="mb-1 font-semibold text-slate-800">Colores de la vista detallada</p>
+      <div className="mt-3 rounded-lg bg-[var(--bg-subtle)] p-3 text-[12px] text-[var(--ink-muted)]">
+        <p className="mb-1 font-semibold text-[var(--ink)]">Colores de la vista detallada</p>
         <p className="mb-1.5">
           Cada columna trae una nota de 1 a 10 (calibrada con los reportes de Frotcom). Eventos: según la cantidad por cada 100 km. Tiempos: según el % del
           tiempo de conducción.
@@ -1308,130 +1368,18 @@ function Leyenda({ config, onClose }: { config: ConfigPuntaje; onClose: () => vo
           </span>
         </div>
       </div>
-      <div className="mt-3 rounded-lg bg-slate-50 p-3 text-[12px] text-slate-600">
-        <p className="mb-1 font-semibold text-slate-800">¿Cómo se calcula el puntaje?</p>
+      <div className="mt-3 rounded-lg bg-[var(--bg-subtle)] p-3 text-[12px] text-[var(--ink-muted)]">
+        <p className="mb-1 font-semibold text-[var(--ink)]">¿Cómo se calcula el puntaje?</p>
         <p>Los puntos parten de 10 y se descuentan según los eventos, por cada 100 km recorridos:</p>
-        <p className="my-1.5 rounded bg-white px-2 py-1 font-mono text-[11.5px] text-slate-700">
+        <p className="my-1.5 rounded bg-[var(--bg-surface)] px-2 py-1 tv-num text-[12px] text-[var(--ink)]">
           puntos = 10 − (frenadas × {nf(config.ptsFrenada, 2)} + aceleraciones × {nf(config.ptsAceleracion, 2)} + giros × {nf(config.ptsGiro, 2)} + excesos ×{' '}
           {nf(config.ptsExceso, 2)}) × 100 ÷ km
         </p>
         <p>
           Nunca baja de 0 ni pasa de 10. Con menos de {config.kmMinimo} km en el periodo no se calcula (se muestra &quot;--&quot;). Los valores se cambian en{' '}
-          <b>Configurar puntaje</b>.
+          <b>Configuración</b>.
         </p>
       </div>
-    </Modal>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Configuración del puntaje                                           */
-/* ------------------------------------------------------------------ */
-
-function ConfigModal({
-  codusuario,
-  inicial,
-  onClose,
-  onGuardado,
-}: {
-  codusuario: string;
-  inicial: ConfigPuntaje;
-  onClose: () => void;
-  onGuardado: (c: ConfigPuntaje) => void;
-}) {
-  const [form, setForm] = useState<Record<keyof ConfigPuntaje, string>>(() =>
-    Object.fromEntries(CAMPOS_CONFIG.map(({ campo }) => [campo, String(inicial[campo])])) as Record<keyof ConfigPuntaje, string>,
-  );
-  const [guardando, setGuardando] = useState(false);
-  const [errorServidor, setErrorServidor] = useState<string | null>(null);
-
-  const errores = Object.fromEntries(
-    CAMPOS_CONFIG.map(({ campo, min, max }) => {
-      const v = Number(form[campo].replace(',', '.'));
-      return [campo, form[campo].trim() === '' || !Number.isFinite(v) ? 'Obligatorio' : v < min || v > max ? `Entre ${nf(min)} y ${nf(max)}` : ''];
-    }),
-  ) as Record<keyof ConfigPuntaje, string>;
-  const valido = Object.values(errores).every((e) => !e);
-
-  const guardar = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!valido || guardando) return;
-    setGuardando(true);
-    setErrorServidor(null);
-    try {
-      const c = Object.fromEntries(CAMPOS_CONFIG.map(({ campo }) => [campo, Number(form[campo].replace(',', '.'))])) as unknown as ConfigPuntaje;
-      const r = await guardarConfiguracion(codusuario, c);
-      toast.success('Configuración del puntaje guardada');
-      onGuardado(r ?? c);
-    } catch (err) {
-      setErrorServidor(err instanceof EficienciaApiError ? err.message : 'No se pudo guardar la configuración.');
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  return (
-    <Modal
-      titulo="Configurar puntaje"
-      subtitulo="Cuántos puntos descuenta cada tipo de evento y los límites de la cuenta"
-      onClose={() => !guardando && onClose()}
-      ancho="max-w-[640px]"
-      pie={
-        <>
-          <button
-            type="button"
-            onClick={() => setForm(Object.fromEntries(CAMPOS_CONFIG.map(({ campo }) => [campo, String(CONFIG_POR_DEFECTO[campo])])) as Record<keyof ConfigPuntaje, string>)}
-            className="mr-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800 hover:underline"
-          >
-            Valores por defecto
-          </button>
-          <button type="button" onClick={onClose} disabled={guardando} className="h-9 rounded-md border border-slate-200 px-4 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50">
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            form="form-config-puntaje"
-            disabled={!valido || guardando}
-            className="flex h-9 items-center gap-1.5 rounded-md bg-[#FB7B0F] px-4 text-[12.5px] font-semibold text-white shadow-sm hover:bg-[#e56d09] disabled:opacity-50"
-          >
-            {guardando && <Loader2 size={14} className="animate-spin" />} Guardar
-          </button>
-        </>
-      }
-    >
-      <form id="form-config-puntaje" onSubmit={guardar} className="flex flex-col gap-2.5">
-        {CAMPOS_CONFIG.map(({ campo, etiqueta, min, max, paso, unidad }) => (
-          <label key={campo} className="grid items-center gap-x-3 gap-y-0.5 sm:grid-cols-[1fr_150px]">
-            <span className="text-[12.5px] text-slate-700">{etiqueta}</span>
-            <span className="flex items-center gap-1.5">
-              <input
-                type="number"
-                inputMode="decimal"
-                min={min}
-                max={max}
-                step={paso}
-                value={form[campo]}
-                onChange={(e) => {
-                  setForm((f) => ({ ...f, [campo]: e.target.value }));
-                  setErrorServidor(null);
-                }}
-                className={`h-8 w-full rounded-md border px-2 text-right text-[12.5px] tabular-nums outline-none focus:border-[#113EB9] ${errores[campo] ? 'border-red-300 bg-red-50' : 'border-slate-200'}`}
-              />
-              {unidad && <span className="w-9 text-[11px] text-slate-500">{unidad}</span>}
-            </span>
-            {errores[campo] && <span className="text-right text-[11px] text-red-600 sm:col-start-2">{errores[campo]}</span>}
-          </label>
-        ))}
-        <p className="mt-1 rounded-md bg-slate-50 px-3 py-2 text-[11.5px] text-slate-600">
-          Los puntos y los km mínimos se aplican también a los días pasados. La velocidad alta y las RPM máximas solo afectan a los datos que se
-          calculen desde ahora.
-        </p>
-        {errorServidor && (
-          <p className="flex items-center gap-1.5 rounded-md bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700">
-            <CircleAlert size={14} /> {errorServidor}
-          </p>
-        )}
-      </form>
     </Modal>
   );
 }

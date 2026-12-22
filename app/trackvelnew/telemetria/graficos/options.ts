@@ -15,11 +15,15 @@ export interface Vista {
 const ventana = (vista?: Vista) => (vista ? { startValue: vista.start, endValue: vista.end } : {});
 
 const FONT = "'IBM Plex Sans', 'Segoe UI', sans-serif";
-const BLUE = '#113EB9';
-const LINE_BLUE = '#1f77d4';
-const ORANGE = '#FB7B0F';
-const AXIS_TEXT = '#64748b';
-const GRID_LINE = '#eef1f5';
+const BLUE = '#1F4FD1';
+const LINE_BLUE = BLUE;
+/** Naranja: solo combustible */
+const ORANGE = '#F26B1D';
+/** Segunda serie de un gráfico que no es RPM ni combustible (odómetro, litros acumulados) */
+const NEUTRO = '#4A5A70';
+const MONO = "'IBM Plex Mono', ui-monospace, monospace";
+const AXIS_TEXT = '#5F6E84';
+const GRID_LINE = '#DDE3EA';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -53,12 +57,12 @@ function timeXAxis(range: TimeRange) {
     type: 'time' as const,
     min: range.min,
     max: range.max,
-    axisLine: { lineStyle: { color: '#cbd5e1' } },
+    axisLine: { lineStyle: { color: '#C3CCD8' } },
     axisTick: { show: false },
     splitLine: { show: false },
     axisLabel: {
       color: AXIS_TEXT,
-      fontFamily: FONT,
+      fontFamily: MONO,
       fontSize: 11,
       hideOverlap: true,
       // A medianoche se muestra el día (resaltado); el resto de marcas, la hora
@@ -67,7 +71,7 @@ function timeXAxis(range: TimeRange) {
         if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) return `{dia|${diaCorto(d)}}`;
         return d.getSeconds() ? `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
       },
-      rich: { dia: { color: '#0f172a', fontWeight: 'bold', fontFamily: FONT, fontSize: 11 } },
+      rich: { dia: { color: '#0F1B2D', fontWeight: 'bold', fontFamily: FONT, fontSize: 11 } },
     },
   };
 }
@@ -110,7 +114,7 @@ function diasSerie(range: TimeRange) {
         label: {
           show: true,
           position: 'insideTop' as const,
-          color: '#475569',
+          color: '#4A5A70',
           fontFamily: FONT,
           fontSize: 10.5,
           fontWeight: 'bold' as const,
@@ -134,7 +138,7 @@ function valueYAxis(name: string, extra: Record<string, unknown> = {}) {
     type: 'value' as const,
     name,
     nameTextStyle: { color: AXIS_TEXT, fontFamily: FONT, fontSize: 11, align: 'left' as const },
-    axisLabel: { color: AXIS_TEXT, fontFamily: FONT, fontSize: 11 },
+    axisLabel: { color: AXIS_TEXT, fontFamily: MONO, fontSize: 11 },
     splitLine: { lineStyle: { color: GRID_LINE } },
     ...extra,
   };
@@ -144,7 +148,7 @@ const zoomToolbox = {
   right: 10,
   top: 0,
   itemSize: 14,
-  iconStyle: { borderColor: '#64748b' },
+  iconStyle: { borderColor: '#5F6E84' },
   emphasis: { iconStyle: { borderColor: BLUE } },
   feature: {
     dataZoom: {
@@ -171,10 +175,10 @@ function speedMarkLine(limit: number) {
   return {
     silent: true,
     symbol: 'none',
-    lineStyle: { color: '#dc2626', type: 'dashed' as const, width: 1 },
+    lineStyle: { color: '#C2312F', type: 'dashed' as const, width: 1 },
     label: {
       formatter: `Límite ${limit} km/h`,
-      color: '#dc2626',
+      color: '#C2312F',
       fontFamily: FONT,
       fontSize: 10,
       position: 'insideStartTop' as const,
@@ -210,18 +214,18 @@ export function navigatorOption(points: SpeedPoint[], range: TimeRange, vista?: 
         right: 60,
         top: 4,
         height: 46,
-        borderColor: '#e2e8f0',
-        backgroundColor: '#f8fafc',
-        fillerColor: 'rgba(17, 62, 185, 0.12)',
+        borderColor: '#DDE3EA',
+        backgroundColor: '#EEF1F5',
+        fillerColor: 'rgba(31,79,209,0.12)',
         handleStyle: { color: '#fff', borderColor: BLUE },
         moveHandleStyle: { color: BLUE, opacity: 0.6 },
         dataBackground: {
-          lineStyle: { color: '#64748b', width: 0.8 },
+          lineStyle: { color: '#5F6E84', width: 0.8 },
           areaStyle: { color: 'rgba(100,116,139,0.08)' },
         },
         selectedDataBackground: {
           lineStyle: { color: BLUE, width: 0.8 },
-          areaStyle: { color: 'rgba(17,62,185,0.1)' },
+          areaStyle: { color: 'rgba(31,79,209,0.1)' },
         },
         textStyle: { color: AXIS_TEXT, fontFamily: FONT, fontSize: 10 },
         labelFormatter: (value: number) => formatDateTime(value, false),
@@ -255,7 +259,7 @@ export function speedOption(points: SpeedPoint[], range: TimeRange, limit: numbe
         showSymbol: false,
         lineStyle: { width: 1.2, color: LINE_BLUE },
         itemStyle: { color: LINE_BLUE },
-        areaStyle: { color: 'rgba(31,119,212,0.08)' },
+        areaStyle: { color: 'rgba(31,79,209,0.08)' },
         markLine: speedMarkLine(limit),
       },
       ...diasSerie(range),
@@ -310,7 +314,7 @@ export function generalOption(points: GeneralPoint[], range: TimeRange, vista?: 
         showSymbol: false,
         lineStyle: { width: 1.1, color: LINE_BLUE },
         itemStyle: { color: LINE_BLUE },
-        areaStyle: { color: 'rgba(31,119,212,0.07)' },
+        areaStyle: { color: 'rgba(31,79,209,0.07)' },
       },
       {
         name: 'Odómetro',
@@ -318,8 +322,8 @@ export function generalOption(points: GeneralPoint[], range: TimeRange, vista?: 
         yAxisIndex: 1,
         data: points.filter((p) => p.odometer > 0).map((p) => [p.t, p.odometer]),
         showSymbol: false,
-        lineStyle: { width: 2, color: ORANGE },
-        itemStyle: { color: ORANGE },
+        lineStyle: { width: 2, color: NEUTRO },
+        itemStyle: { color: NEUTRO },
       },
       ...diasSerie(range),
     ],
@@ -387,18 +391,18 @@ export function routeOption(points: RoutePoint[], range: TimeRange, vista?: Vist
         yAxisIndex: 1,
         data: points.map((p) => [p.t, p.distanceKm]),
         showSymbol: false,
-        lineStyle: { width: 1.5, color: '#334155', type: 'dashed' },
-        itemStyle: { color: '#334155' },
+        lineStyle: { width: 1.5, color: '#4A5A70', type: 'dashed' },
+        itemStyle: { color: '#4A5A70' },
       },
       ...diasSerie(range),
     ],
   };
 }
 
-export const FUEL_LEVEL_COLOR = '#059669';
-export const FUEL_CONSUMED_COLOR = ORANGE;
-export const FUEL_REFILL_COLOR = '#16a34a';
-export const FUEL_DROP_COLOR = '#dc2626';
+export const FUEL_LEVEL_COLOR = ORANGE;
+export const FUEL_CONSUMED_COLOR = NEUTRO;
+export const FUEL_REFILL_COLOR = '#0E7A54';
+export const FUEL_DROP_COLOR = '#C2312F';
 /** Por debajo de este nivel el tanque se considera en reserva */
 export const FUEL_RESERVE_PCT = 20;
 
@@ -437,9 +441,9 @@ export function fuelOption(points: FuelPoint[], events: FuelEvent[], range: Time
         if (nivel && nivel.value[1] !== null) lines.push(`${nivel.marker}Nivel del tanque: <b>${Math.round(nivel.value[1])} %</b>`);
         if (consumo) {
           const l = Number(consumo.value[1]);
-          lines.push(`${consumo.marker}Consumido: <b>${fmtL(l)} L</b> <span style="color:#cbd5e1">(${toGallons(l).toFixed(2)} gal)</span>`);
+          lines.push(`${consumo.marker}Consumido: <b>${fmtL(l)} L</b> <span style="color:#C3CCD8">(${toGallons(l).toFixed(2)} gal)</span>`);
         }
-        if (extra) lines.push(`<span style="color:#cbd5e1">${Math.round(extra.speed)} km/h · ${Math.round(extra.rpm)} RPM</span>`);
+        if (extra) lines.push(`<span style="color:#C3CCD8">${Math.round(extra.speed)} km/h · ${Math.round(extra.rpm)} RPM</span>`);
         return lines.join('<br/>');
       },
     },
@@ -465,16 +469,16 @@ export function fuelOption(points: FuelPoint[], events: FuelEvent[], range: Time
         itemStyle: { color: FUEL_LEVEL_COLOR },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(5,150,105,0.28)' },
-            { offset: 1, color: 'rgba(5,150,105,0.03)' },
+            { offset: 0, color: 'rgba(242,107,29,0.18)' },
+            { offset: 1, color: 'rgba(242,107,29,0.03)' },
           ]),
         },
         markArea: {
           silent: true,
-          itemStyle: { color: 'rgba(220,38,38,0.06)' },
+          itemStyle: { color: 'rgba(194,49,47,0.06)' },
           label: {
             position: 'insideBottomLeft' as const,
-            color: '#dc2626',
+            color: '#C2312F',
             fontFamily: FONT,
             fontSize: 10,
           },
@@ -497,10 +501,10 @@ export function fuelOption(points: FuelPoint[], events: FuelEvent[], range: Time
 }
 
 export const IGNITION_COLORS: Record<IgnitionState | 'ralenti', string> = {
-  encendido: '#16a34a',
-  ralenti: '#f59e0b',
+  encendido: '#0E7A54',
+  ralenti: '#A14A07',
   apagado: '#94a3b8',
-  sin_dato: '#e2e8f0',
+  sin_dato: '#DDE3EA',
 };
 
 export const IGNITION_LABELS: Record<IgnitionState | 'ralenti', string> = {
@@ -551,10 +555,10 @@ export function segmentosIgnicion(periods: IgnitionPeriod[], idle: IdleSpan[]): 
 }
 
 const IGNITION_HOVER: Record<TramoIgnicion, string> = {
-  encendido: '#15803d',
-  ralenti: '#d97706',
-  apagado: '#64748b',
-  sin_dato: '#cbd5e1',
+  encendido: '#0E7A54',
+  ralenti: '#A14A07',
+  apagado: '#5F6E84',
+  sin_dato: '#C3CCD8',
 };
 
 const DETALLE_TRAMO: Record<TramoIgnicion, string> = {
@@ -590,7 +594,7 @@ export function ignitionOption(periods: IgnitionPeriod[], idle: IdleSpan[], rang
         return [
           `<span style="color:${IGNITION_COLORS[seg.kind]}">●</span> <b>${titulo} · ${formatSeconds((seg.end - seg.start) / 1000)}</b>`,
           `${formatDateTime(seg.start, false)} → ${formatDateTime(seg.end, false)}`,
-          `<span style="color:#cbd5e1">${DETALLE_TRAMO[seg.kind]}</span>`,
+          `<span style="color:#C3CCD8">${DETALLE_TRAMO[seg.kind]}</span>`,
         ].join('<br/>');
       },
     },
@@ -632,9 +636,9 @@ export function ignitionOption(periods: IgnitionPeriod[], idle: IdleSpan[], rang
 }
 
 function stopColor(minutes: number): string {
-  if (minutes >= 60) return '#dc2626';
-  if (minutes >= 15) return '#FB7B0F';
-  return '#f59e0b';
+  if (minutes >= 60) return '#C2312F';
+  if (minutes >= 15) return '#A14A07';
+  return '#C3CCD8';
 }
 
 export function stopsOption(stops: StopItem[], range: TimeRange, vista?: Vista) {
@@ -655,7 +659,7 @@ export function stopsOption(stops: StopItem[], range: TimeRange, vista?: Vista) 
         return [
           `<b>Parada de ${formatMinutes(minutes)}</b>`,
           `${formatDateTime(start, false)} → ${formatDateTime(end, false)}`,
-          address ? `<span style="color:#cbd5e1">${address}</span>` : '',
+          address ? `<span style="color:#C3CCD8">${address}</span>` : '',
         ]
           .filter(Boolean)
           .join('<br/>');
@@ -691,7 +695,7 @@ export function stopsOption(stops: StopItem[], range: TimeRange, vista?: Vista) 
                 type: 'rect',
                 shape: { ...rect, r: [2, 2, 0, 0] },
                 style: { fill: stopColor(api.value(2)) },
-                emphasis: { style: { fill: '#b91c1c' } },
+                emphasis: { style: { fill: '#8F2422' } },
               }
             : null;
         },
@@ -725,11 +729,11 @@ export function kilometersOption(items: KmItem[], selectedId: string) {
       type: 'category',
       data: ordered.map((i) => i.deviceId.toUpperCase()),
       axisTick: { show: false },
-      axisLine: { lineStyle: { color: '#cbd5e1' } },
+      axisLine: { lineStyle: { color: '#C3CCD8' } },
       axisLabel: {
-        fontFamily: FONT,
+        fontFamily: MONO,
         fontSize: 11,
-        color: (value: string) => (value.toLowerCase() === selected ? ORANGE : '#1e3a8a'),
+        color: (value: string) => (value.toLowerCase() === selected ? BLUE : NEUTRO),
         fontWeight: 600,
       },
     },
@@ -745,8 +749,8 @@ export function kilometersOption(items: KmItem[], selectedId: string) {
             zoomLock: true,
             brushSelect: false,
             showDetail: false,
-            fillerColor: 'rgba(17,62,185,0.15)',
-            borderColor: '#e2e8f0',
+            fillerColor: 'rgba(31,79,209,0.15)',
+            borderColor: '#DDE3EA',
             handleSize: 0,
           },
           { type: 'inside', yAxisIndex: 0, zoomOnMouseWheel: false, moveOnMouseWheel: true },
@@ -759,7 +763,7 @@ export function kilometersOption(items: KmItem[], selectedId: string) {
         data: ordered.map((i) => ({
           value: Number(i.km.toFixed(1)),
           itemStyle: {
-            color: i.deviceId.toLowerCase() === selected ? ORANGE : BLUE,
+            color: i.deviceId.toLowerCase() === selected ? BLUE : '#A9BAD6',
             borderRadius: [0, 3, 3, 0],
           },
         })),
@@ -768,7 +772,7 @@ export function kilometersOption(items: KmItem[], selectedId: string) {
           position: 'right',
           fontFamily: FONT,
           fontSize: 10.5,
-          color: '#334155',
+          color: '#4A5A70',
           formatter: (p: any) => Number(p.value).toLocaleString('en-US', { maximumFractionDigits: 1 }),
         },
       },

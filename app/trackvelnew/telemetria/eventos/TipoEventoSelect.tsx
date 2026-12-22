@@ -54,18 +54,18 @@ export default function TipoEventoSelect({ opciones, seleccion, onChange, conteo
   const resumen = !elegidas.length ? 'Todos los eventos' : elegidas.length === 1 ? elegidas[0].label : `${elegidas.length} tipos de evento`;
 
   return (
-    <div ref={ref} className="relative flex h-8 items-stretch overflow-visible rounded-md border border-slate-200 bg-white">
-      <span className="flex items-center rounded-l-md border-r border-slate-200 bg-slate-100 px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+    <div ref={ref} className="relative flex h-[34px] items-stretch overflow-visible rounded-md border border-[var(--border)] bg-[var(--bg-surface)]">
+      <span className="flex items-center rounded-l-md border-r border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 text-[12px] font-medium text-[var(--ink-muted)]">
         Tipos
       </span>
       <button
         type="button"
         onClick={() => setAbierto((v) => !v)}
-        className="flex min-w-[190px] max-w-[260px] items-center gap-1.5 pl-2.5 pr-1.5 text-left text-[12.5px] font-semibold text-slate-900"
+        className="flex min-w-[190px] max-w-[260px] items-center gap-1.5 pl-2.5 pr-1.5 text-left text-[13px] font-semibold text-[var(--ink)]"
         title={elegidas.map((o) => o.label).join(', ') || 'Todos los eventos'}
       >
         {!!elegidas.length && (
-          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#113EB9] px-1 text-[10px] font-bold text-white">
+          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--primary)] px-1 text-[12px] font-semibold text-[var(--on-primary)]">
             {elegidas.length}
           </span>
         )}
@@ -78,22 +78,22 @@ export default function TipoEventoSelect({ opciones, seleccion, onChange, conteo
               e.stopPropagation();
               onChange(new Set());
             }}
-            className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded p-0.5 text-[var(--ink-subtle)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
             title="Ver todos los eventos"
           >
             <X size={13} />
           </span>
         )}
-        <ChevronDown size={14} className={`text-slate-500 transition-transform ${abierto ? 'rotate-180' : ''}`} />
+        <ChevronDown size={14} className={`text-[var(--ink-muted)] transition-transform ${abierto ? 'rotate-180' : ''}`} />
       </button>
 
       {abierto && (
-        <div className="absolute left-0 top-[calc(100%+4px)] z-30 w-[330px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+        <div className="absolute left-0 top-[calc(100%+4px)] z-30 w-[330px] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-lg">
           <button
             type="button"
             onClick={() => onChange(new Set())}
-            className={`flex w-full items-center gap-2 border-b border-slate-100 px-3 py-2 text-left text-[12.5px] font-semibold hover:bg-slate-50 ${
-              !elegidas.length ? 'text-[#113EB9]' : 'text-slate-700'
+            className={`flex w-full items-center gap-2 border-b border-[var(--border)] px-3 py-2 text-left text-[13px] font-semibold hover:bg-[var(--bg-subtle)] ${
+              !elegidas.length ? 'text-[var(--primary)]' : 'text-[var(--ink)]'
             }`}
           >
             <Casilla marcada={!elegidas.length} />
@@ -108,7 +108,7 @@ export default function TipoEventoSelect({ opciones, seleccion, onChange, conteo
                   <button
                     type="button"
                     onClick={() => toggleGrupo(claves)}
-                    className="flex w-full items-center justify-between px-3 py-1 text-left text-[10.5px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700"
+                    className="flex w-full items-center justify-between px-3 py-1 text-left text-[12px] font-medium text-[var(--ink-subtle)] hover:text-[var(--ink)]"
                     title={g.desc}
                   >
                     <span className="flex items-center gap-1.5">
@@ -124,11 +124,11 @@ export default function TipoEventoSelect({ opciones, seleccion, onChange, conteo
                         key={o.clave}
                         type="button"
                         onClick={() => toggle(o.clave)}
-                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-slate-700 hover:bg-slate-50"
+                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
                       >
                         <Casilla marcada={seleccion.has(o.clave)} />
-                        <span className={`flex-1 truncate ${conteo && !n ? 'text-slate-400' : ''}`}>{o.label}</span>
-                        {conteo && <span className="text-[11px] tabular-nums text-slate-400">{n}</span>}
+                        <span className={`flex-1 truncate ${conteo && !n ? 'text-[var(--ink-subtle)]' : ''}`}>{o.label}</span>
+                        {conteo && <span className="text-[12px] tv-num text-[var(--ink-subtle)]">{n}</span>}
                       </button>
                     );
                   })}
@@ -146,7 +146,7 @@ function Casilla({ marcada }: { marcada: boolean }) {
   return (
     <span
       className={`flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center rounded-[3px] border ${
-        marcada ? 'border-[#113EB9] bg-[#113EB9] text-white' : 'border-slate-300 bg-white'
+        marcada ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]' : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
       }`}
     >
       {marcada && <Check size={10} strokeWidth={3} />}

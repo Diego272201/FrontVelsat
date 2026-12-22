@@ -1,240 +1,277 @@
 'use client';
-import React, { useMemo } from 'react';
-import { Activity, ChevronRight, Fuel, Gauge, Siren, Timer, Trophy, Truck } from 'lucide-react';
-import EChartTel, { AXIS_TEXT, FONT, GRID_LINE, tooltipBase } from '../EChartTel';
-import { EstadoBadge, FuelBar, KpiCard, Panel, nf, tempClass } from '../ui';
+/*
+ * Resumen de la flota con telemetría. Todo sale de las APIs:
+ *  - En vivo: DeviceList cada 8 s (mismo hook que "Unidades en vivo").
+ *  - Del periodo: conducción eficiente, serie diaria y eventos de combustible; se refresca cada 5 min.
+ *  - Sin periodo: plan de mantenimiento y configuración de unidades (tanque, meta y precio).
+ *  - Precio diario del diésel en Lima (microservicio): costo cuando la cuenta no tiene precio manual.
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { CircleAlert, Loader2, RefreshCw } from 'lucide-react';
+import { useApi } from '@/context/ApiContext';
+import { nf } from '../ui';
+import { CONFIG_POR_DEFECTO, hhmm, obtenerConductores, obtenerConfiguracion, obtenerVehiculos } from '../eficienciaApi';
 import {
-  COLOR_EVENTO,
-  CONSUMO_7_DIAS,
-  EVENTOS_CONDUCCION,
-  FALLAS_DTC,
-  FLOTA_TELEMETRIA,
-  PUNTAJE_CONDUCTORES,
-  TIPOS_EVENTO,
-  colorPuntaje,
-} from '../telemetriaData';
-import type { Seccion } from '../TelemetriaView';
+  PeriodoResumen,
+  listarMantenimientos,
+  obtenerConfigUnidades,
+  obtenerEventosCombustible,
+  obtenerSerieDiaria,
+  periodoAnterior,
+  useConsulta,
+  useCuenta,
+} from '../resumenApi';
+import { estadoDe, useAhora, useUnidadesEnVivo } from '../unidades/enVivo';
+import { calcularAlertas } from '../resumen/alertas';
+import { Atencion, Combustible, Conduccion, EnVivo, GoTo, Opciones, Ranking, Tendencia } from '../resumen/paneles';
+import { sumar } from './ConduccionEficiente';
+import { diaPeru, obtenerPreciosRango, precioEn } from '../combustibleLima';
+import { useConductores } from './Unidades';
 
-export default function Resumen({ goTo }: { goTo: (s: Seccion, unidad?: string) => void }) {
-  const flota = FLOTA_TELEMETRIA;
-  const enLinea = flota.filter((u) => u.estado !== 'Sin señal').length;
-  const enMarcha = flota.filter((u) => u.estado === 'En marcha').length;
-  const consumoHoy = flota.reduce((s, u) => s + u.consumoHoyL, 0);
-  const kmHoy = flota.reduce((s, u) => s + u.kmHoy, 0);
-  const ralentiH = flota.reduce((s, u) => s + u.ralentiMin, 0) / 60;
-  const puntajeFlota = Math.round(
-    PUNTAJE_CONDUCTORES.reduce((s, c) => s + c.puntaje, 0) / PUNTAJE_CONDUCTORES.length,
-  );
-  const fallasActivas = FALLAS_DTC.filter((f) => f.estado !== 'Resuelta').length;
+const PERIODOS: { id: PeriodoResumen; label: string; texto: string; contra: string }[] = [
+  { id: 'hoy', label: 'Hoy', texto: 'Hoy', contra: 'que ayer a esta hora' },
+  { id: 'ayer', label: 'Ayer', texto: 'Ayer', contra: 'que anteayer' },
+  { id: 'ultimos_7_dias', label: '7 días', texto: 'Últimos 7 días', contra: 'que los 7 días previos' },
+  { id: 'ultimos_30_dias', label: '30 días', texto: 'Últimos 30 días', contra: 'que los 30 días previos' },
+];
+const OPCIONES_PERIODO = PERIODOS.map((p) => [p.id, p.label] as const);
 
-  const consumoOption = useMemo(
-    () => ({
-      textStyle: { fontFamily: FONT },
-      tooltip: { ...tooltipBase, trigger: 'axis' },
-      legend: { top: 0, right: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: AXIS_TEXT, fontSize: 11 } },
-      grid: { left: 44, right: 44, top: 30, bottom: 24 },
-      xAxis: {
-        type: 'category',
-        data: CONSUMO_7_DIAS.map((d) => d.dia),
-        axisLine: { lineStyle: { color: '#cbd5e1' } },
-        axisTick: { show: false },
-        axisLabel: { color: AXIS_TEXT, fontSize: 11 },
-      },
-      yAxis: [
-        { type: 'value', name: 'L', nameTextStyle: { color: AXIS_TEXT }, axisLabel: { color: AXIS_TEXT, fontSize: 11 }, splitLine: { lineStyle: { color: GRID_LINE } } },
-        { type: 'value', name: 'km/L', nameTextStyle: { color: AXIS_TEXT }, min: 2, max: 5, axisLabel: { color: AXIS_TEXT, fontSize: 11 }, splitLine: { show: false } },
-      ],
-      series: [
-        {
-          name: 'Litros consumidos',
-          type: 'bar',
-          barWidth: '46%',
-          itemStyle: { color: '#113EB9', borderRadius: [3, 3, 0, 0] },
-          data: CONSUMO_7_DIAS.map((d) => d.litros),
-        },
-        {
-          name: 'Rendimiento (km/L)',
-          type: 'line',
-          yAxisIndex: 1,
-          smooth: true,
-          symbolSize: 6,
-          itemStyle: { color: '#FB7B0F' },
-          lineStyle: { width: 2.5 },
-          data: CONSUMO_7_DIAS.map((d) => Math.round((d.km / d.litros) * 100) / 100),
-        },
-      ],
-    }),
-    [],
-  );
+/** Primer y último día de cada periodo, como los resuelve el backend (hora de Perú) */
+const RANGO_PERIODO: Record<PeriodoResumen, () => [string, string]> = {
+  hoy: () => [diaPeru(), diaPeru()],
+  ayer: () => [diaPeru(1), diaPeru(1)],
+  ultimos_7_dias: () => [diaPeru(6), diaPeru()],
+  ultimos_30_dias: () => [diaPeru(29), diaPeru()],
+};
 
-  const eventosOption = useMemo(() => {
-    const counts = TIPOS_EVENTO.map((t) => ({
-      name: t,
-      value: EVENTOS_CONDUCCION.filter((e) => e.tipo === t).length,
-      itemStyle: { color: COLOR_EVENTO[t] },
-    }));
-    return {
-      textStyle: { fontFamily: FONT },
-      tooltip: { ...tooltipBase, trigger: 'item', formatter: '{b}: {c} ({d}%)' },
-      legend: {
-        orient: 'vertical',
-        right: 0,
-        top: 'middle',
-        itemWidth: 10,
-        itemHeight: 10,
-        textStyle: { color: '#334155', fontSize: 11.5 },
-      },
-      series: [
-        {
-          type: 'pie',
-          radius: ['52%', '78%'],
-          center: ['30%', '50%'],
-          avoidLabelOverlap: true,
-          label: {
-            show: true,
-            position: 'center',
-            formatter: () => `{a|${EVENTOS_CONDUCCION.length}}\n{b|eventos hoy}`,
-            rich: {
-              a: { fontSize: 22, fontWeight: 700, color: '#0f172a', fontFamily: FONT },
-              b: { fontSize: 11, color: AXIS_TEXT, fontFamily: FONT },
-            },
-          },
-          emphasis: { scale: false, label: { show: true } },
-          itemStyle: { borderColor: '#fff', borderWidth: 2 },
-          data: counts,
-        },
-      ],
-    };
-  }, []);
+const REFRESCO_MS = 5 * 60000;
+const AVISO_RALENTI = 'Detenido con el motor girando. Puede haber diferencias mientras la ignición no esté conectada en los equipos.';
 
-  const top = PUNTAJE_CONDUCTORES.slice(0, 5);
-  const bottom = PUNTAJE_CONDUCTORES.slice(-5).reverse();
+/** Variación en %, con un decimal; undefined si no hay con qué comparar */
+const variacion = (a?: number | null, b?: number | null) => (a === null || a === undefined || !b ? undefined : Math.round(((a - b) / b) * 1000) / 10);
+
+export default function Resumen({ goTo }: { goTo: GoTo }) {
+  const { baseUrl } = useApi();
+  const cuenta = useCuenta();
+  const usuario = cuenta?.codusuario ?? null;
+  const [periodo, setPeriodo] = useState<PeriodoResumen>('hoy');
+  const [recarga, setRecarga] = useState(0);
+  const recargar = useCallback(() => setRecarga((n) => n + 1), []);
+
+  // Refresco automático, solo con la pestaña a la vista
+  useEffect(() => {
+    const id = setInterval(() => document.visibilityState === 'visible' && recargar(), REFRESCO_MS);
+    return () => clearInterval(id);
+  }, [recargar]);
+
+  const { unidades, cargado, error: errorVivo, desfase } = useUnidadesEnVivo(baseUrl, usuario);
+  const ahora = useAhora(desfase);
+  const conductorDe = useConductores(usuario);
+
+  const clave = (nombre: string) => (usuario ? `${nombre}|${usuario}` : null);
+  const f = { periodo };
+  const periodoTendencia = periodo === 'ultimos_30_dias' ? 'ultimos_30_dias' : 'ultimos_7_dias';
+
+  const vehiculos = useConsulta(clave(`v|${periodo}`), (s) => obtenerVehiculos(usuario!, f, s).then((r) => r.vehiculos ?? []), recarga);
+  const anteriores = useConsulta(clave(`va|${periodo}`), (s) => obtenerVehiculos(usuario!, periodoAnterior(periodo), s).then((r) => r.vehiculos ?? []), recarga);
+  const conductores = useConsulta(clave(`c|${periodo}`), (s) => obtenerConductores(usuario!, f, s).then((r) => r.conductores ?? []), recarga);
+  const combustible = useConsulta(clave(`g|${periodo}`), (s) => obtenerEventosCombustible(cuenta!, f, s), recarga);
+  const serie = useConsulta(clave(`s|${periodoTendencia}`), (s) => obtenerSerieDiaria(cuenta!, { periodo: periodoTendencia }, s).then((r) => r.dias ?? []), recarga);
+  const mantenimientos = useConsulta(clave('m'), (s) => listarMantenimientos(cuenta!, s), recarga);
+  const configUnidades = useConsulta(clave('u'), (s) => obtenerConfigUnidades(cuenta!, s), recarga);
+  const configPuntaje = useConsulta(clave('p'), () => obtenerConfiguracion(usuario!));
+  // Precios de Lima de los últimos 30 días (alcanza para cualquier periodo del Resumen)
+  const preciosLima = useConsulta(clave('pl'), (s) => obtenerPreciosRango(diaPeru(31), diaPeru(), s), recarga);
+  const cfg = configPuntaje.data ?? CONFIG_POR_DEFECTO;
+
+  const total = useMemo(() => (vehiculos.data ? sumar(vehiculos.data, cfg) : null), [vehiculos.data, cfg]);
+  // Con muy pocos km antes, la variación no dice nada
+  const previo = useMemo(() => {
+    const t = anteriores.data ? sumar(anteriores.data, cfg) : null;
+    return t && t.km >= Math.max(1, cfg.kmMinimo) ? t : null;
+  }, [anteriores.data, cfg]);
+
+  const info = PERIODOS.find((p) => p.id === periodo)!;
+  const estados = unidades.map((u) => estadoDe(u, ahora));
+  const enLinea = estados.filter((e) => e !== 'Sin señal').length;
+  const enMarcha = estados.filter((e) => e === 'En marcha').length;
+  const precio = configUnidades.data?.precioGalon ?? null;
+
+  /** Precio de un día: el manual de la cuenta si lo hay; si no, el del diésel en Lima ese día */
+  const precioDe = useMemo(() => {
+    if (precio) return () => precio;
+    const dias = preciosLima.data;
+    return dias?.length ? (fecha: string) => precioEn(dias, fecha) : null;
+  }, [precio, preciosLima.data]);
+
+  // Costo del periodo: con precio manual, galones × precio; con el de Lima, día por día
+  const costo = useMemo(() => {
+    if (!total || total.consumoTotalGal === null || !precioDe) return null;
+    if (precio) return total.consumoTotalGal * precio;
+    const [desde, hasta] = RANGO_PERIODO[periodo]();
+    const dias = (serie.data ?? []).filter((d) => d.fecha >= desde && d.fecha <= hasta && d.consumoTotalGal !== null);
+    if (!dias.length) return null;
+    return dias.reduce((s, d) => s + d.consumoTotalGal! * (precioDe(d.fecha) ?? NaN), 0);
+  }, [total, precio, precioDe, periodo, serie.data]);
+  const cargandoPeriodo = [vehiculos, anteriores, conductores, combustible, serie].some((c) => c.cargando);
+
+  const kpi = { cargando: !total && vehiculos.cargando, contra: info.contra };
+  const cifra = (n: number | null | undefined, dec = 0) => (n === null || n === undefined ? null : nf(n, dec));
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        <KpiCard icon={Truck} label="Unidades con telemetría" value={flota.length} hint={`${enLinea} en línea · ${enMarcha} en marcha`} />
-        <KpiCard icon={Fuel} label="Consumo hoy" value={nf(consumoHoy)} unit="L" trend={-4.2} trendGoodWhenUp={false} hint="vs. ayer" accent="#FB7B0F" />
-        <KpiCard icon={Gauge} label="Rendimiento flota" value={nf(kmHoy / consumoHoy, 2)} unit="km/L" trend={2.1} hint="vs. ayer" accent="#0891b2" />
-        <KpiCard icon={Timer} label="Ralentí hoy" value={nf(ralentiH, 1)} unit="h" hint={`≈ ${nf(ralentiH * 2.6)} L desperdiciados`} accent="#64748b" />
-        <KpiCard icon={Trophy} label="Puntaje de flota" value={puntajeFlota} unit="/100" trend={1.2} hint="vs. semana anterior" accent="#059669" />
-        <KpiCard icon={Siren} label="Alertas activas" value={fallasActivas + 3} hint={`${fallasActivas} fallas DTC · 3 combustible`} accent="#dc2626" />
+    <div className="tv flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Opciones etiqueta="Periodo" valor={periodo} opciones={OPCIONES_PERIODO} onChange={setPeriodo} />
+        <button type="button" onClick={recargar} disabled={cargandoPeriodo} title="También se actualiza solo cada 5 minutos" className="tv-btn tv-btn--ghost disabled:opacity-60">
+          <RefreshCw className={`tv-icon ${cargandoPeriodo ? 'animate-spin' : ''}`} /> Actualizar
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-5">
-        <Panel title="Consumo de combustible" subtitle="Últimos 7 días · toda la flota con telemetría" className="xl:col-span-3">
-          <EChartTel option={consumoOption} height={260} />
-        </Panel>
-        <Panel
-          title="Eventos de conducción"
-          subtitle="Hoy, por tipo"
-          className="xl:col-span-2"
-          right={
-            <button onClick={() => goTo('eventos')} className="flex items-center gap-0.5 text-[12px] font-semibold text-[#113EB9] hover:underline">
-              Ver todos <ChevronRight size={14} />
-            </button>
+      {vehiculos.error && (
+        <p role="alert" className="tv-card flex items-center gap-2 px-4 py-3 text-[13px] font-medium text-[var(--danger)]">
+          <CircleAlert className="tv-icon" /> {vehiculos.error}
+        </p>
+      )}
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+        <Kpi
+          label="Unidades con telemetría"
+          valor={cargado ? nf(unidades.length) : null}
+          cargando={!cargado && !errorVivo}
+          pie={cargado ? `${enLinea} en línea, ${enMarcha} en marcha` : errorVivo ? 'Sin conexión' : undefined}
+        />
+        <Kpi {...kpi} label="Recorrido" valor={cifra(total?.km)} unidad="km" cambio={variacion(total?.km, previo?.km)} />
+        <Kpi
+          {...kpi}
+          label="Combustible"
+          valor={cifra(total?.consumoTotalGal, 1)}
+          unidad="gal"
+          cambio={variacion(total?.consumoTotalGal, previo?.consumoTotalGal)}
+          extra={costo !== null && Number.isFinite(costo) ? `S/ ${nf(costo)}` : undefined}
+          titulo={
+            precio
+              ? `Costo estimado a S/ ${nf(precio, 2)} por galón (precio de Configuración)`
+              : precioDe
+                ? 'Costo estimado con el precio diario del diésel en Lima (Osinergmin)'
+                : 'Sin precio del combustible: indícalo en Configuración, o espera la primera carga del precio de Lima'
           }
-        >
-          <EChartTel option={eventosOption} height={260} />
-        </Panel>
+        />
+        <Kpi {...kpi} label="Rendimiento" valor={cifra(total?.consumoMedioKmGal, 2)} unidad="km/gal" cambio={variacion(total?.consumoMedioKmGal, previo?.consumoMedioKmGal)} mejor="sube" />
+        <Kpi
+          {...kpi}
+          label="Ralentí"
+          valor={total ? hhmm(total.ralentiSeg) : null}
+          unidad="h"
+          cambio={variacion(total?.ralentiSeg, previo?.ralentiSeg)}
+          mejor="baja"
+          titulo={`${AVISO_RALENTI}${total ? ` En paradas de más de 5 minutos: ${hhmm(total.ralentiExcesivoSeg)} h.` : ''}`}
+        />
+        <Kpi
+          {...kpi}
+          label="Puntaje de manejo"
+          valor={cifra(total?.puntos, 1)}
+          unidad="de 10"
+          cambio={total && previo && total.puntos !== null && previo.puntos !== null ? Math.round((total.puntos - previo.puntos) * 10) / 10 : undefined}
+          unidadCambio=" pts"
+          mejor="sube"
+          pie={total && total.puntos === null ? `Menos de ${nf(cfg.kmMinimo)} km recorridos` : undefined}
+        />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-        <Panel
-          title="Estado en vivo"
-          subtitle="Datos leídos del bus CAN"
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+        <Tendencia serie={serie} config={configUnidades.data} className="xl:col-span-3" />
+        <Atencion
           className="xl:col-span-2"
-          bodyClassName="p-0"
-          right={
-            <button onClick={() => goTo('unidades')} className="flex items-center gap-0.5 text-[12px] font-semibold text-[#113EB9] hover:underline">
-              Ver unidades <ChevronRight size={14} />
-            </button>
-          }
-        >
-          <div className="max-h-[360px] overflow-auto">
-            <table className="w-full min-w-[720px] text-left text-[12.5px]">
-              <thead className="sticky top-0 z-10 bg-slate-50 text-[10.5px] uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-2 font-bold">Placa</th>
-                  <th className="px-2 py-2 font-bold">Estado</th>
-                  <th className="px-2 py-2 text-right font-bold">Vel.</th>
-                  <th className="px-2 py-2 text-right font-bold">RPM</th>
-                  <th className="px-2 py-2 font-bold">Combustible</th>
-                  <th className="px-2 py-2 text-right font-bold">Temp.</th>
-                  <th className="px-2 py-2 text-right font-bold">Batería</th>
-                  <th className="px-4 py-2 text-right font-bold">Fallas</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {flota.map((u) => (
-                  <tr key={u.placa} onClick={() => goTo('unidades', u.placa)} className="cursor-pointer hover:bg-blue-50/50">
-                    <td className="px-4 py-2">
-                      <p className="font-bold text-slate-800">{u.placa}</p>
-                      <p className="text-[11px] text-slate-500">{u.conductor}</p>
-                    </td>
-                    <td className="px-2 py-2"><EstadoBadge estado={u.estado} /></td>
-                    <td className="px-2 py-2 text-right tabular-nums">{u.velocidad} <span className="text-slate-400">km/h</span></td>
-                    <td className="px-2 py-2 text-right tabular-nums">{nf(u.rpm)}</td>
-                    <td className="px-2 py-2"><FuelBar pct={u.combustiblePct} /></td>
-                    <td className={`px-2 py-2 text-right tabular-nums ${tempClass(u.tempMotor)}`}>{u.tempMotor} °C</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{u.bateriaV.toFixed(1)} V</td>
-                    <td className="px-4 py-2 text-right">
-                      {u.fallas > 0 ? (
-                        <span className="rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-bold text-red-700">{u.fallas} DTC</span>
-                      ) : (
-                        <span className="text-[11px] text-slate-400">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
+          goTo={goTo}
+          alertas={calcularAlertas({
+            unidades,
+            ahora,
+            rpmMax: cfg.rpmMax,
+            vehiculos: vehiculos.data,
+            combustible: combustible.data,
+            mantenimientos: mantenimientos.data,
+            config: configUnidades.data,
+          })}
+          cargando={(!cargado && !errorVivo) || [vehiculos, combustible, mantenimientos].some((c) => c.cargando && !c.data)}
+          sinRevisar={[errorVivo && 'unidades en vivo', vehiculos.error && 'manejo', combustible.error && 'combustible', mantenimientos.error && 'mantenimiento'].filter(
+            (x): x is string => !!x,
+          )}
+        />
+      </div>
 
-        <Panel
-          title="Puntaje de conductores"
-          subtitle="Semana actual"
-          right={
-            <button onClick={() => goTo('puntaje')} className="flex items-center gap-0.5 text-[12px] font-semibold text-[#113EB9] hover:underline">
-              Ranking <ChevronRight size={14} />
-            </button>
-          }
-        >
-          <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
-            <Trophy size={13} /> Mejores
-          </p>
-          <ul className="mb-3 flex flex-col gap-1">
-            {top.map((c, i) => (
-              <ScoreRow key={c.conductor} pos={i + 1} nombre={c.conductor} placa={c.placa} puntaje={c.puntaje} />
-            ))}
-          </ul>
-          <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-red-700">
-            <Activity size={13} /> Requieren atención
-          </p>
-          <ul className="flex flex-col gap-1">
-            {bottom.map((c, i) => (
-              <ScoreRow key={c.conductor} pos={PUNTAJE_CONDUCTORES.length - i} nombre={c.conductor} placa={c.placa} puntaje={c.puntaje} />
-            ))}
-          </ul>
-        </Panel>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <EnVivo className="xl:col-span-2" unidades={unidades} cargado={cargado} error={errorVivo} ahora={ahora} conductorDe={conductorDe} goTo={goTo} />
+        <Ranking vehiculos={vehiculos} conductores={conductores} kmMinimo={cfg.kmMinimo} periodo={info.texto} goTo={goTo} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <Combustible consulta={combustible} precioDe={precioDe} periodo={info.texto} goTo={goTo} className="xl:col-span-2" />
+        <Conduccion total={total} cargando={vehiculos.cargando} periodo={info.texto} goTo={goTo} />
       </div>
     </div>
   );
 }
 
-function ScoreRow({ pos, nombre, placa, puntaje }: { pos: number; nombre: string; placa: string; puntaje: number }) {
-  const c = colorPuntaje(puntaje);
+/** Cifra principal con su cambio respecto al periodo anterior */
+function Kpi({
+  label,
+  valor,
+  unidad,
+  extra,
+  cambio,
+  unidadCambio = '%',
+  mejor,
+  contra,
+  pie,
+  titulo,
+  cargando = false,
+}: {
+  label: string;
+  /** null = sin dato */
+  valor: string | null;
+  unidad?: string;
+  extra?: string;
+  cambio?: number;
+  unidadCambio?: string;
+  /** Hacia dónde mejora. Sin esto el cambio no es bueno ni malo (km, galones) y va en gris */
+  mejor?: 'sube' | 'baja';
+  contra?: string;
+  /** Texto en lugar de la comparación */
+  pie?: string;
+  titulo?: string;
+  cargando?: boolean;
+}) {
+  const color = !mejor || !cambio ? 'text-[var(--ink)]' : cambio > 0 === (mejor === 'sube') ? 'text-[var(--success)]' : 'text-[var(--danger)]';
   return (
-    <li className="flex items-center gap-2.5 rounded-md px-1.5 py-1 hover:bg-slate-50">
-      <span className="w-5 text-right text-[11px] font-bold text-slate-400">{pos}</span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[12.5px] font-semibold text-slate-800">{nombre}</p>
-        <p className="text-[11px] text-slate-500">{placa}</p>
-      </div>
-      <span className={`rounded-md px-2 py-0.5 text-[12.5px] font-bold tabular-nums ring-1 ring-inset ${c.bg} ${c.text} ${c.ring}`}>
-        {puntaje}
-      </span>
-    </li>
+    <section className="tv-card min-w-0 px-4 py-3" title={titulo}>
+      <p className="truncate text-[13px] leading-[18px] text-[var(--ink-muted)]">{label}</p>
+      <p className="mt-1 flex h-8 items-baseline gap-1.5">
+        {cargando ? (
+          <Loader2 className="tv-icon animate-spin self-center text-[var(--ink-subtle)]" />
+        ) : (
+          <>
+            <span className="tv-num text-[24px] font-semibold leading-8 text-[var(--ink)]">{valor ?? '—'}</span>
+            {valor !== null && unidad && <span className="text-[12px] text-[var(--ink-subtle)]">{unidad}</span>}
+            {extra && <span className="tv-num ml-auto whitespace-nowrap text-[13px] font-medium text-[var(--ink-muted)]">{extra}</span>}
+          </>
+        )}
+      </p>
+      <p className="mt-0.5 min-h-[16px] text-[12px] leading-4 text-[var(--ink-subtle)]">
+        {pie ??
+          (cambio === undefined ? (
+            !cargando && 'Sin periodo anterior para comparar'
+          ) : cambio === 0 ? (
+            `Igual ${contra}`
+          ) : (
+            <>
+              <span className={`tv-num font-medium ${color}`}>
+                {nf(Math.abs(cambio), Number.isInteger(cambio) ? 0 : 1)}
+                {unidadCambio} {cambio > 0 ? 'más' : 'menos'}
+              </span>{' '}
+              {contra}
+            </>
+          ))}
+      </p>
+    </section>
   );
 }

@@ -13,13 +13,13 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Route,
+  Settings2,
   Trophy,
   Truck,
   Wrench,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { FONT } from './EChartTel';
-import { FLOTA_TELEMETRIA } from './telemetriaData';
 import Resumen from './sections/Resumen';
 import Unidades from './sections/Unidades';
 import Combustible from './sections/Combustible';
@@ -30,8 +30,10 @@ import Mantenimiento from './sections/Mantenimiento';
 import Reportes from './sections/Reportes';
 import GestionConductores from './sections/GestionConductores';
 import ConduccionEficiente from './sections/ConduccionEficiente';
+import Configuracion from './sections/Configuracion';
 import GraficosContent from './graficos/GraficosContent';
 import { Toaster } from 'sonner';
+import './estilos.css';
 
 export type Seccion =
   | 'resumen'
@@ -44,7 +46,8 @@ export type Seccion =
   | 'conductores'
   | 'eventos'
   | 'mantenimiento'
-  | 'reportes';
+  | 'reportes'
+  | 'configuracion';
 
 interface NavItem {
   id: Seccion;
@@ -76,12 +79,15 @@ const NAV: { grupo: string; items: NavItem[] }[] = [
       { id: 'combustible', label: 'Combustible', icon: Fuel, desc: 'Consumo, rendimiento, cargas y descargas' },
       { id: 'puntaje', label: 'Puntaje de conductores', icon: Trophy, desc: 'Ranking y hábitos de manejo' },
       { id: 'eficiencia', label: 'Conducción eficiente', icon: Leaf, desc: 'Evaluación del manejo por conductor y vehículo' },
-      { id: 'mantenimiento', label: 'Mantenimiento y fallas', icon: Wrench, desc: 'Códigos DTC y plan por kilometraje' },
+      { id: 'mantenimiento', label: 'Mantenimiento y fallas', icon: Wrench, desc: 'Plan por kilometraje y horas de motor de cada unidad' },
     ],
   },
   {
     grupo: 'Administración',
-    items: [{ id: 'conductores', label: 'Conductores', icon: IdCard, desc: 'Registro de conductores y llaves iButton' }],
+    items: [
+      { id: 'conductores', label: 'Conductores', icon: IdCard, desc: 'Registro de conductores y llaves iButton' },
+      { id: 'configuracion', label: 'Configuración', icon: Settings2, desc: 'Precio del galón, tanque y meta de cada unidad, y cómo se calcula el puntaje de manejo' },
+    ],
   },
   {
     grupo: 'Documentos',
@@ -90,6 +96,9 @@ const NAV: { grupo: string; items: NavItem[] }[] = [
 ];
 
 const ALL_ITEMS = NAV.flatMap((g) => g.items);
+
+/** Secciones que todavía muestran datos de ejemplo (telemetriaData.ts) */
+const CON_DATOS_DEMO = new Set<Seccion>(['combustible', 'puntaje', 'reportes']);
 
 export default function TelemetriaView() {
   const [seccion, setSeccion] = useState<Seccion>('resumen');
@@ -131,7 +140,7 @@ export default function TelemetriaView() {
   const actual = ALL_ITEMS.find((i) => i.id === seccion)!;
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-[#f0f4f8]" style={{ fontFamily: FONT }}>
+    <div className="tv-app flex h-screen w-full flex-col overflow-hidden bg-[var(--bg-canvas)]" style={{ fontFamily: FONT }}>
       <Toaster richColors position="top-right" closeButton />
       {/* Encabezado */}
       <header className="flex min-h-[52px] flex-shrink-0 items-stretch bg-[#113EB9] shadow-sm">
@@ -146,34 +155,28 @@ export default function TelemetriaView() {
             <span className="truncate text-[#ffbe0b]">{actual.label}</span>
           </h1>
         </div>
-        <div className="ml-auto flex items-center gap-3 pr-4">
-          <span className="hidden items-center gap-1.5 text-[12px] text-blue-100 sm:flex">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+        {CON_DATOS_DEMO.has(seccion) && (
+          <div className="ml-auto flex items-center gap-3 pr-4">
+            <span
+              title="Los datos de esta sección son de ejemplo hasta conectarla con el servidor"
+              className="flex items-center gap-1 rounded-md bg-[#ffbe0b] px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-900"
+            >
+              <Info size={12} /> Datos demo
             </span>
-            {FLOTA_TELEMETRIA.length} unidades con telemetría
-          </span>
-          <span
-            title="Los datos de este módulo son estáticos hasta conectar el backend de telemetría"
-            className="flex items-center gap-1 rounded-md bg-[#ffbe0b] px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-900"
-          >
-            <Info size={12} /> Datos demo
-          </span>
-        </div>
+          </div>
+        )}
       </header>
 
       {/* Navegación horizontal en pantallas pequeñas */}
-      <nav className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white px-2 py-1.5 md:hidden">
+      <nav className="tv flex flex-shrink-0 gap-1 overflow-x-auto border-b border-[var(--border)] bg-[var(--bg-surface)] px-2 py-1.5 md:hidden">
         {ALL_ITEMS.map((i) => (
           <button
             key={i.id}
             onClick={() => goTo(i.id)}
-            className={`flex flex-shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12px] font-semibold ${
-              seccion === i.id ? 'bg-[#113EB9] text-white' : 'text-slate-600 hover:bg-slate-100'
-            }`}
+            aria-current={seccion === i.id ? 'page' : undefined}
+            className="tv-side__item !w-auto"
           >
-            <i.icon size={14} />
+            <i.icon className="tv-icon" />
             {i.label}
           </button>
         ))}
@@ -181,68 +184,57 @@ export default function TelemetriaView() {
 
       <div className="flex min-h-0 flex-1">
         {/* Sidebar de opciones */}
-        <aside
-          className={`hidden flex-shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-200 md:flex ${
-            collapsed ? 'w-[60px]' : 'w-[236px]'
-          }`}
-        >
-          <div className="flex-1 overflow-y-auto py-3">
-            {NAV.map((g) => (
-              <div key={g.grupo} className="mb-3">
+        <aside className={`tv tv-side hidden flex-shrink-0 md:flex ${collapsed ? 'is-collapsed' : ''}`}>
+          <div className="flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto">
+            {NAV.map((g, n) => (
+              <React.Fragment key={g.grupo}>
                 {!collapsed ? (
-                  <p className="px-4 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">{g.grupo}</p>
+                  <div className="tv-side__group">{g.grupo}</div>
                 ) : (
-                  <div className="mx-3 mb-1.5 border-t border-slate-100" />
+                  n > 0 && <div className="mx-2 my-1.5 border-t border-[var(--border)]" />
                 )}
-                <ul className="flex flex-col gap-0.5 px-2">
-                  {g.items.map((i) => {
-                    const activo = seccion === i.id;
-                    return (
-                      <li key={i.id}>
-                        <button
-                          onClick={() => goTo(i.id)}
-                          title={collapsed ? i.label : i.desc}
-                          className={`group flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors ${
-                            activo ? 'bg-[#113EB9] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                          } ${collapsed ? 'justify-center' : ''}`}
-                        >
-                          <i.icon size={17} strokeWidth={activo ? 2.2 : 1.9} className="flex-shrink-0" />
-                          {!collapsed && <span className="truncate text-[12.8px] font-semibold">{i.label}</span>}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+                {g.items.map((i) => (
+                  <button
+                    key={i.id}
+                    onClick={() => goTo(i.id)}
+                    title={collapsed ? i.label : i.desc}
+                    aria-current={seccion === i.id ? 'page' : undefined}
+                    className="tv-side__item"
+                  >
+                    <i.icon className="tv-icon" />
+                    {!collapsed && <span className="truncate">{i.label}</span>}
+                  </button>
+                ))}
+              </React.Fragment>
             ))}
           </div>
-          <button
-            onClick={toggleCollapsed}
-            className="flex items-center gap-2 border-t border-slate-100 px-4 py-2.5 text-[12px] font-semibold text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-            title={collapsed ? 'Expandir menú' : 'Contraer menú'}
-          >
-            {collapsed ? <PanelLeftOpen size={16} className="mx-auto" /> : <PanelLeftClose size={16} />}
-            {!collapsed && 'Contraer'}
+          <button onClick={toggleCollapsed} title={collapsed ? 'Expandir menú' : 'Contraer menú'} className="tv-side__item mt-2">
+            {collapsed ? <PanelLeftOpen className="tv-icon" /> : <PanelLeftClose className="tv-icon" />}
+            {!collapsed && 'Contraer menú'}
           </button>
         </aside>
 
         {/* Contenido */}
-        <main id="telemetria-main" className="min-w-0 flex-1 overflow-y-auto p-3 md:p-4">
-          <div className="mb-3">
-            <h2 className="text-[17px] font-bold text-slate-900">{actual.label}</h2>
-            <p className="text-[12.5px] text-slate-500">{actual.desc}</p>
-          </div>
+        <main id="telemetria-main" className="tv min-w-0 flex-1 overflow-y-auto p-3 md:p-6">
+          {/* Unidades en vivo trae su propio título, con el botón "Ver en mapa" */}
+          {seccion !== 'unidades' && (
+            <div className="mb-4">
+              <h2 className="tv-page-title">{actual.label}</h2>
+              <p className="tv-card__sub mt-0.5">{actual.desc}</p>
+            </div>
+          )}
           {seccion === 'resumen' && <Resumen goTo={goTo} />}
           {seccion === 'unidades' && <Unidades key={unidad ?? 'default'} unidadInicial={unidad} />}
           {seccion === 'combustible' && <Combustible />}
           {seccion === 'puntaje' && <Conductores />}
           {seccion === 'conductores' && <GestionConductores />}
-          {seccion === 'eficiencia' && <ConduccionEficiente />}
+          {seccion === 'eficiencia' && <ConduccionEficiente irAConfiguracion={() => goTo('configuracion')} />}
           {seccion === 'graficos' && <GraficosContent />}
           {seccion === 'eventos' && <Eventos />}
           {seccion === 'viajes' && <Viajes />}
           {seccion === 'mantenimiento' && <Mantenimiento />}
           {seccion === 'reportes' && <Reportes />}
+          {seccion === 'configuracion' && <Configuracion />}
         </main>
       </div>
     </div>

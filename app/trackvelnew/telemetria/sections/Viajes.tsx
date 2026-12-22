@@ -105,9 +105,9 @@ export default function Viajes() {
   }, [totales, cortos]);
 
   return (
-    <div className="flex flex-col gap-3" style={{ fontFamily: FONT }}>
+    <div className="flex flex-col gap-4" style={{ fontFamily: FONT }}>
       {/* Filtros */}
-      <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
+      <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
           <FilterField label="Unidad">
             <div className="relative flex items-center">
@@ -115,7 +115,7 @@ export default function Viajes() {
                 value={matchedUnit}
                 onChange={(e) => setUnit(e.target.value)}
                 disabled={!units.length}
-                className="h-full min-w-[140px] cursor-pointer appearance-none bg-transparent pl-2.5 pr-7 text-[12.5px] font-semibold uppercase text-slate-900 outline-none disabled:cursor-default disabled:text-slate-400"
+                className="h-full min-w-[140px] cursor-pointer appearance-none bg-transparent pl-2.5 pr-7 text-[13px] font-semibold uppercase text-[var(--ink)] outline-none disabled:cursor-default disabled:text-[var(--ink-subtle)]"
               >
                 {!units.length && <option value="">{unitsStatus === 'loading' ? 'Cargando…' : 'Sin unidades'}</option>}
                 {units.map((u) => (
@@ -124,7 +124,7 @@ export default function Viajes() {
                   </option>
                 ))}
               </select>
-              <ChevronDown size={14} className="pointer-events-none absolute right-1.5 text-slate-500" />
+              <ChevronDown size={14} className="pointer-events-none absolute right-1.5 text-[var(--ink-muted)]" />
             </div>
           </FilterField>
           <FilterField label="Desde">
@@ -135,7 +135,7 @@ export default function Viajes() {
                 setStart(e.target.value);
                 setActivePreset(null);
               }}
-              className="h-full bg-transparent px-2 text-[12.5px] text-slate-900 outline-none"
+              className="h-full bg-transparent px-2 text-[13px] text-[var(--ink)] outline-none"
             />
           </FilterField>
           <FilterField label="Hasta">
@@ -146,18 +146,16 @@ export default function Viajes() {
                 setEnd(e.target.value);
                 setActivePreset(null);
               }}
-              className="h-full bg-transparent px-2 text-[12.5px] text-slate-900 outline-none"
+              className="h-full bg-transparent px-2 text-[13px] text-[var(--ink)] outline-none"
             />
           </FilterField>
-          <div className="flex h-8 items-center gap-0.5 rounded-md bg-slate-100 p-0.5 ring-1 ring-inset ring-slate-200">
+          <div className="tv-seg">
             {PRESETS.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => applyPreset(key)}
-                className={`h-full whitespace-nowrap rounded-[4px] px-2.5 text-[12px] font-semibold transition-colors ${
-                  activePreset === key ? 'bg-white text-[#113EB9] shadow-sm' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
-                }`}
+                aria-pressed={activePreset === key}
               >
                 {label}
               </button>
@@ -167,14 +165,14 @@ export default function Viajes() {
             type="button"
             onClick={handleGenerate}
             disabled={!units.length || reporte.status === 'loading'}
-            className="ml-auto flex h-8 items-center gap-1.5 rounded-md bg-[#FB7B0F] px-3.5 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#e56d09] disabled:opacity-50"
+            className="tv-btn tv-btn--primary ml-auto disabled:pointer-events-none disabled:opacity-50"
           >
             <BarChart3 size={15} />
             Generar
           </button>
         </div>
         {formError && (
-          <div className="flex items-center gap-1.5 border-t border-red-200 bg-red-50 px-4 py-1.5 text-[12.5px] font-medium text-red-700">
+          <div className="flex items-center gap-1.5 border-t border-[var(--danger-subtle)] bg-[var(--danger-subtle)] px-4 py-1.5 text-[13px] font-medium text-[var(--danger)]">
             <AlertCircle size={14} />
             {formError}
           </div>
@@ -182,13 +180,13 @@ export default function Viajes() {
       </section>
 
       {!consultada ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-16 text-center text-slate-500 shadow-sm">
-          <Route size={40} className="text-slate-300" />
+        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-16 text-center text-[var(--ink-muted)] shadow-[var(--shadow-card)]">
+          <Route size={40} className="text-[var(--ink-subtle)]" />
           {unitsStatus === 'ready' && !units.length ? (
-            <p className="text-[15px] font-semibold text-slate-600">No hay unidades con telemetría en esta cuenta</p>
+            <p className="text-[15px] font-semibold text-[var(--ink-muted)]">No hay unidades con telemetría en esta cuenta</p>
           ) : (
             <>
-              <p className="text-[15px] font-semibold text-slate-600">Elige una unidad con telemetría y un rango de fechas</p>
+              <p className="text-[15px] font-semibold text-[var(--ink-muted)]">Elige una unidad con telemetría y un rango de fechas</p>
               <p className="text-[13px]">
                 Verás cada viaje: de dónde salió, a dónde llegó, cuánto recorrió, cuánto duró y cuánto estuvo detenida después. Máximo{' '}
                 {MAX_DIAS_VIAJES} días.
@@ -210,126 +208,121 @@ export default function Viajes() {
       ) : (
         <>
           {tarjetas && (
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
               {tarjetas.map((t) => (
-                <div key={t.label} className="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
-                  <span className="truncate text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{t.label}</span>
-                  <span className="mt-0.5 flex items-baseline gap-1 text-[22px] font-bold leading-tight tabular-nums text-slate-900">
+                <div key={t.label} className="flex min-w-0 flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2.5 shadow-[var(--shadow-card)]">
+                  <span className="truncate text-[12px] font-medium text-[var(--ink-muted)]">{t.label}</span>
+                  <span className="mt-0.5 flex items-baseline gap-1 text-[22px] font-semibold leading-tight tv-num text-[var(--ink)]">
                     {t.valor}
-                    {t.unidad && <span className="text-[12px] font-semibold text-slate-500">{t.unidad}</span>}
+                    {t.unidad && <span className="text-[12px] font-semibold text-[var(--ink-muted)]">{t.unidad}</span>}
                   </span>
-                  <span className="truncate text-[11px] text-slate-500">{t.pie}</span>
+                  <span className="truncate text-[12px] text-[var(--ink-muted)]">{t.pie}</span>
                 </div>
               ))}
             </div>
           )}
 
-          <section className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#113EB9]/10 text-[#113EB9]">
-                  <Route size={16} />
-                </span>
-                <div className="flex flex-col">
-                  <h2 className="text-[13.5px] font-bold uppercase tracking-wide text-slate-900">Detalle de viajes</h2>
-                  <span className="text-[11px] leading-tight text-slate-500">
+          <section className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
+              <div>
+                <h3 className="tv-card__title">Detalle de viajes</h3>
+                <p className="tv-card__sub">
                     {visibles.length} de {viajes.length} viajes{dias.length > 1 ? ' · con el subtotal de cada día' : ''}
-                  </span>
-                </div>
+                </p>
               </div>
               {cortos > 0 && (
-                <label className="flex cursor-pointer select-none items-center gap-2 text-[12px] font-semibold text-slate-600">
+                <label className="flex cursor-pointer select-none items-center gap-2 text-[12px] font-semibold text-[var(--ink-muted)]">
                   <input
                     type="checkbox"
                     checked={ocultarCortos}
                     onChange={(e) => setOcultarCortos(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-[#113EB9]"
+                    className="h-3.5 w-3.5 accent-[var(--primary)]"
                   />
                   Ocultar viajes de menos de {KM_CORTO} km
-                  <span className="font-normal text-slate-400">({cortos}, maniobras)</span>
+                  <span className="font-normal text-[var(--ink-subtle)]">({cortos}, maniobras)</span>
                 </label>
               )}
             </div>
 
             <div className="max-h-[620px] overflow-auto">
-              <table className="w-full min-w-[1180px] text-left text-[12.5px]">
-                <thead className="sticky top-0 z-[2] bg-slate-50 text-[10.5px] uppercase tracking-wide text-slate-500">
+              <table className="w-full min-w-[1180px] text-left text-[13px]">
+                <thead className="sticky top-0 z-[2] bg-[var(--bg-subtle)] text-[12px] text-[var(--ink-muted)]">
                   <tr>
-                    <th className="px-4 py-2 font-bold">Hora de salida</th>
-                    <th className="px-2 py-2 font-bold">Hora de llegada</th>
-                    <th className="px-2 py-2 font-bold">Duración</th>
-                    <th className="px-2 py-2 font-bold">Salida</th>
-                    <th className="px-2 py-2 font-bold">Llegada</th>
-                    <th className="px-2 py-2 font-bold">Conductor</th>
-                    <th className="px-2 py-2 text-right font-bold">Kilometraje</th>
-                    <th className="px-2 py-2 text-right font-bold" title="Odómetro del tablero al terminar el viaje">
+                    <th className="px-4 py-2 font-medium">Hora de salida</th>
+                    <th className="px-2 py-2 font-medium">Hora de llegada</th>
+                    <th className="px-2 py-2 font-medium">Duración</th>
+                    <th className="px-2 py-2 font-medium">Salida</th>
+                    <th className="px-2 py-2 font-medium">Llegada</th>
+                    <th className="px-2 py-2 font-medium">Conductor</th>
+                    <th className="px-2 py-2 text-right font-medium">Kilometraje</th>
+                    <th className="px-2 py-2 text-right font-medium" title="Odómetro del tablero al terminar el viaje">
                       Km al llegar
                     </th>
-                    <th className="px-2 py-2 text-right font-bold">Km CANbus</th>
-                    <th className="px-4 py-2 text-right font-bold">Km GPS</th>
+                    <th className="px-2 py-2 text-right font-medium">Km CANbus</th>
+                    <th className="px-4 py-2 text-right font-medium">Km GPS</th>
                   </tr>
                 </thead>
                 {dias.map(({ dia, lista, suma: sd }) => (
-                  <tbody key={dia} className="divide-y divide-slate-100 border-b border-slate-200">
+                  <tbody key={dia} className="divide-y divide-[var(--border)] border-b border-[var(--border)]">
                     {lista.map((v) => {
                       const llegadaMismoDia = Number.isFinite(v.llegadaT) && claveDia(v.llegadaT) === claveDia(v.salidaT);
                       return (
-                        <tr key={v.item} className="hover:bg-slate-50">
-                          <td className="whitespace-nowrap px-4 py-2 tabular-nums text-slate-700">{fechaHora(v.salidaT)}</td>
-                          <td className="whitespace-nowrap px-2 py-2 tabular-nums text-slate-700">
+                        <tr key={v.item} className="hover:bg-[var(--bg-subtle)]">
+                          <td className="whitespace-nowrap px-4 py-2 tv-num text-[var(--ink)]">{fechaHora(v.salidaT)}</td>
+                          <td className="whitespace-nowrap px-2 py-2 tv-num text-[var(--ink)]">
                             {!Number.isFinite(v.llegadaT) ? '—' : llegadaMismoDia ? hora(v.llegadaT) : fechaHora(v.llegadaT)}
                           </td>
-                          <td className="whitespace-nowrap px-2 py-2 font-semibold tabular-nums text-slate-800">{duracion(v.duracionSeg)}</td>
+                          <td className="whitespace-nowrap px-2 py-2 font-semibold tv-num text-[var(--ink)]">{duracion(v.duracionSeg)}</td>
                           <td className="max-w-[230px] px-2 py-2">
                             <Lugar nombre={v.salida} lat={v.salidaLat} lon={v.salidaLon} />
                           </td>
                           <td className="max-w-[230px] px-2 py-2">
                             <Lugar nombre={v.llegada} lat={v.llegadaLat} lon={v.llegadaLon} />
                           </td>
-                          <td className="whitespace-nowrap px-2 py-2 text-slate-700">{v.conductor ?? ''}</td>
+                          <td className="whitespace-nowrap px-2 py-2 text-[var(--ink)]">{v.conductor ?? ''}</td>
                           <td
-                            className={`whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums ${v.km < KM_CORTO ? 'text-slate-400' : 'text-slate-900'}`}
+                            className={`whitespace-nowrap px-2 py-2 text-right font-semibold tv-num ${v.km < KM_CORTO ? 'text-[var(--ink-subtle)]' : 'text-[var(--ink)]'}`}
                           >
                             {km(v.km)}
                           </td>
-                          <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-slate-500">{km(v.kmAlLlegar, 0)}</td>
-                          <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-slate-500">{km(v.kmCanbus)}</td>
-                          <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums text-slate-500">{km(v.kmGps)}</td>
+                          <td className="whitespace-nowrap px-2 py-2 text-right tv-num text-[var(--ink-muted)]">{km(v.kmAlLlegar, 0)}</td>
+                          <td className="whitespace-nowrap px-2 py-2 text-right tv-num text-[var(--ink-muted)]">{km(v.kmCanbus)}</td>
+                          <td className="whitespace-nowrap px-4 py-2 text-right tv-num text-[var(--ink-muted)]">{km(v.kmGps)}</td>
                         </tr>
                       );
                     })}
                     {/* Subtotal del día, al final de sus viajes (con un solo día basta la Suma) */}
                     {dias.length > 1 && (
-                      <tr className="bg-[#113EB9]/[0.04] text-[12px] font-semibold text-slate-700">
+                      <tr className="bg-[var(--bg-subtle)] text-[12px] font-semibold text-[var(--ink)]">
                         <td className="whitespace-nowrap px-4 py-1.5" colSpan={2}>
-                          <b className="text-slate-900">{diaLargo(dia)}</b>
-                          <span className="font-normal text-slate-500">
+                          <b className="text-[var(--ink)]">{diaLargo(dia)}</b>
+                          <span className="font-normal text-[var(--ink-muted)]">
                             {' '}
                             · {sd.viajes} {sd.viajes === 1 ? 'viaje' : 'viajes'}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{duracion(sd.duracionSeg)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 tv-num">{duracion(sd.duracionSeg)}</td>
                         <td colSpan={3} />
-                        <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-slate-900">{km(sd.km)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 text-right tv-num text-[var(--ink)]">{km(sd.km)}</td>
                         <td />
-                        <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{km(sd.kmCanbus)}</td>
-                        <td className="whitespace-nowrap px-4 py-1.5 text-right tabular-nums">{km(sd.kmGps)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 text-right tv-num">{km(sd.kmCanbus)}</td>
+                        <td className="whitespace-nowrap px-4 py-1.5 text-right tv-num">{km(sd.kmGps)}</td>
                       </tr>
                     )}
                   </tbody>
                 ))}
                 {suma && (
-                  <tfoot className="sticky bottom-0 z-[2] bg-slate-100 text-[12.5px] font-bold text-slate-900 shadow-[0_-1px_0_#e2e8f0]">
+                  <tfoot className="sticky bottom-0 z-[2] bg-[var(--bg-subtle)] text-[13px] font-semibold text-[var(--ink)] shadow-[0_-1px_0_var(--border)]">
                     <tr>
                       <td className="whitespace-nowrap px-4 py-2" colSpan={2}>
-                        Suma <span className="font-semibold text-slate-500">· {suma.viajes} viajes</span>
+                        Suma <span className="font-semibold text-[var(--ink-muted)]">· {suma.viajes} viajes</span>
                       </td>
-                      <td className="whitespace-nowrap px-2 py-2 tabular-nums">{duracion(suma.duracionSeg)}</td>
+                      <td className="whitespace-nowrap px-2 py-2 tv-num">{duracion(suma.duracionSeg)}</td>
                       <td colSpan={3} />
-                      <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{km(suma.km)}</td>
-                      <td className="px-2 py-2 text-right text-slate-400">—</td>
-                      <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{km(suma.kmCanbus)}</td>
-                      <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">{km(suma.kmGps)}</td>
+                      <td className="whitespace-nowrap px-2 py-2 text-right tv-num">{km(suma.km)}</td>
+                      <td className="px-2 py-2 text-right text-[var(--ink-subtle)]">—</td>
+                      <td className="whitespace-nowrap px-2 py-2 text-right tv-num">{km(suma.kmCanbus)}</td>
+                      <td className="whitespace-nowrap px-4 py-2 text-right tv-num">{km(suma.kmGps)}</td>
                     </tr>
                   </tfoot>
                 )}
@@ -346,16 +339,16 @@ export default function Viajes() {
 function Lugar({ nombre, lat, lon }: { nombre: string | null; lat: number | null; lon: number | null }) {
   const hayCoords = lat !== null && lon !== null;
   const texto = nombre ?? (hayCoords ? `${lat!.toFixed(5)}, ${lon!.toFixed(5)}` : '—');
-  if (!hayCoords) return <span className="text-slate-500">{texto}</span>;
+  if (!hayCoords) return <span className="text-[var(--ink-muted)]">{texto}</span>;
   return (
     <a
       href={`https://www.google.com/maps?q=${lat},${lon}`}
       target="_blank"
       rel="noopener noreferrer"
       title={`${texto} · ver en el mapa`}
-      className="flex items-center gap-1 text-slate-700 hover:text-[#113EB9]"
+      className="flex items-center gap-1 text-[var(--ink)] hover:text-[var(--primary)]"
     >
-      <MapPin size={12} className="flex-shrink-0 text-slate-400" />
+      <MapPin size={12} className="flex-shrink-0 text-[var(--ink-subtle)]" />
       <span className="truncate">{texto}</span>
     </a>
   );

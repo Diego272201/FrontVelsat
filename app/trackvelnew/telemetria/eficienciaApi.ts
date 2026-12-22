@@ -157,15 +157,34 @@ export const CONFIG_POR_DEFECTO: ConfigPuntaje = {
   kmMinimo: 10,
 };
 
-export const CAMPOS_CONFIG: { campo: keyof ConfigPuntaje; etiqueta: string; min: number; max: number; paso: number; unidad?: string }[] = [
-  { campo: 'ptsFrenada', etiqueta: 'Puntos que descuenta cada frenada brusca (por 100 km)', min: 0, max: 10, paso: 0.05 },
-  { campo: 'ptsAceleracion', etiqueta: 'Puntos que descuenta cada aceleración brusca (por 100 km)', min: 0, max: 10, paso: 0.05 },
-  { campo: 'ptsGiro', etiqueta: 'Puntos que descuenta cada giro brusco (por 100 km)', min: 0, max: 10, paso: 0.05 },
-  { campo: 'ptsExceso', etiqueta: 'Puntos que descuenta cada exceso de velocidad (por 100 km)', min: 0, max: 10, paso: 0.05 },
-  { campo: 'velAltaKmh', etiqueta: 'Velocidad desde la que una frenada o aceleración cuenta como "a alta velocidad"', min: 1, max: 250, paso: 1, unidad: 'km/h' },
-  { campo: 'rpmMax', etiqueta: 'RPM máximas permitidas', min: 500, max: 10000, paso: 50, unidad: 'RPM' },
-  { campo: 'kmMinimo', etiqueta: 'Kilómetros mínimos para calcular el puntaje', min: 0, max: 1000, paso: 1, unidad: 'km' },
+export interface CampoConfig {
+  campo: keyof ConfigPuntaje;
+  etiqueta: string;
+  ayuda: string;
+  min: number;
+  max: number;
+  /** Cuánto suman o restan los botones − y + */
+  paso: number;
+  /** Decimales que acepta el campo */
+  decimales: number;
+  unidad: string;
+}
+
+/** Puntos que descuenta cada evento, por cada 100 km */
+export const CAMPOS_PUNTOS: CampoConfig[] = [
+  { campo: 'ptsFrenada', etiqueta: 'Frenada brusca', ayuda: 'Por cada frenada, a baja o alta velocidad', min: 0, max: 10, paso: 0.05, decimales: 2, unidad: 'puntos' },
+  { campo: 'ptsAceleracion', etiqueta: 'Aceleración brusca', ayuda: 'Por cada aceleración, a baja o alta velocidad', min: 0, max: 10, paso: 0.05, decimales: 2, unidad: 'puntos' },
+  { campo: 'ptsGiro', etiqueta: 'Giro brusco', ayuda: 'Por cada giro', min: 0, max: 10, paso: 0.05, decimales: 2, unidad: 'puntos' },
+  { campo: 'ptsExceso', etiqueta: 'Exceso de velocidad', ayuda: 'Por cada exceso', min: 0, max: 10, paso: 0.05, decimales: 2, unidad: 'puntos' },
 ];
+
+export const CAMPOS_UMBRALES: CampoConfig[] = [
+  { campo: 'velAltaKmh', etiqueta: 'Velocidad alta', ayuda: 'Desde esta velocidad, una frenada o aceleración cuenta como “alta”', min: 1, max: 250, paso: 5, decimales: 0, unidad: 'km/h' },
+  { campo: 'rpmMax', etiqueta: 'RPM máximas', ayuda: 'Por encima de estas RPM se acumula exceso de revoluciones', min: 500, max: 10000, paso: 50, decimales: 0, unidad: 'RPM' },
+  { campo: 'kmMinimo', etiqueta: 'Kilometraje mínimo', ayuda: 'Con menos kilómetros en el periodo no se calcula el puntaje', min: 0, max: 1000, paso: 1, decimales: 2, unidad: 'km' },
+];
+
+export const CAMPOS_CONFIG: CampoConfig[] = [...CAMPOS_PUNTOS, ...CAMPOS_UMBRALES];
 
 export class EficienciaApiError extends Error {
   constructor(
@@ -176,7 +195,7 @@ export class EficienciaApiError extends Error {
   }
 }
 
-async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
+export async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, { cache: 'no-store', ...init });
@@ -226,7 +245,7 @@ export function validarRango(desde: string, hasta: string): string | null {
   return null;
 }
 
-function consulta(codusuario: string, f: FiltroPeriodo) {
+export function consulta(codusuario: string, f: FiltroPeriodo) {
   const p = new URLSearchParams({ codusuario, periodo: f.periodo });
   if (f.periodo === 'personalizado') {
     if (f.desde) p.set('desde', f.desde);
@@ -243,6 +262,55 @@ export const obtenerConductores = (codusuario: string, f: FiltroPeriodo, signal?
 
 export const obtenerConfiguracion = (codusuario: string) =>
   pedir<ConfigPuntaje>(`${BASE}/configuracion?codusuario=${encodeURIComponent(codusuario)}`);
+
+/* ------------------------------------------------------------------ */
+/* Eventos en el mapa                                                  */
+/* ------------------------------------------------------------------ */
+
+export type TipoEventoApi = 'frenada' | 'aceleracion' | 'giro' | 'exceso' | 'alarma';
+
+/** Un evento de los que forman el puntaje, con dónde y cuándo ocurrió */
+export interface EventoConduccion {
+  placa: string;
+  tipo: TipoEventoApi;
+  /** Solo en "alarma": la alarma del equipo (ej. powerCut) */
+  alarma: string | null;
+  /** Frenada o aceleración a velocidad alta (en los demás tipos siempre false) */
+  alta: boolean;
+  /** Hora de Perú como texto: "16/12/2026 09:43:52" */
+  hora: string;
+  horaUnix: number;
+  /** null si no hay posición a menos de 60 s del evento: no se dibuja */
+  latitud: number | null;
+  longitud: number | null;
+  velocidadKmh: number | null;
+  codigoIbutton: string;
+  conductorId: number | null;
+  conductor: string | null;
+  conductorRegistrado: boolean;
+}
+
+export interface RespuestaEventos {
+  periodo: PeriodoResuelto;
+  total: number;
+  /** Cuántos eventos no se pueden dibujar (sin posición) */
+  sinUbicacion: number;
+  eventos: EventoConduccion[];
+}
+
+export interface FiltroEventos {
+  /** Placas completas (ej. 834-d6y950) */
+  placas?: string;
+  /** Códigos iButton, o "ninguno" para los eventos sin conductor */
+  conductores?: string;
+}
+
+export function obtenerEventos(codusuario: string, f: FiltroPeriodo, extra: FiltroEventos, signal?: AbortSignal) {
+  const p = new URLSearchParams(consulta(codusuario, f));
+  if (extra.placas) p.set('placas', extra.placas);
+  if (extra.conductores) p.set('conductores', extra.conductores);
+  return pedir<RespuestaEventos>(`${BASE}/eventos?${p}`, { signal });
+}
 
 export interface OpcionesExcel {
   clasificarPor: 'vehiculos' | 'conductores';

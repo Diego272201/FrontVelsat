@@ -308,8 +308,8 @@ export default function GraficosContent() {
   }, [kms.data, query]);
 
   return (
-    <div className="flex flex-col gap-3" style={{ fontFamily: FONT }}>
-      <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
+    <div className="flex flex-col gap-4" style={{ fontFamily: FONT }}>
+      <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
           <FilterField label="Unidad">
             <div className="relative flex items-center">
@@ -317,7 +317,7 @@ export default function GraficosContent() {
                 value={matchedUnit}
                 onChange={(e) => setUnit(e.target.value)}
                 disabled={!units.length}
-                className="h-full min-w-[140px] cursor-pointer appearance-none bg-transparent pl-2.5 pr-7 text-[12.5px] font-semibold uppercase text-slate-900 outline-none disabled:cursor-default disabled:text-slate-400"
+                className="h-full min-w-[140px] cursor-pointer appearance-none bg-transparent pl-2.5 pr-7 text-[13px] font-semibold uppercase text-[var(--ink)] outline-none disabled:cursor-default disabled:text-[var(--ink-subtle)]"
               >
                 {!units.length && (
                   <option value="">
@@ -330,7 +330,7 @@ export default function GraficosContent() {
                   </option>
                 ))}
               </select>
-              <ChevronDown size={14} className="pointer-events-none absolute right-1.5 text-slate-500" />
+              <ChevronDown size={14} className="pointer-events-none absolute right-1.5 text-[var(--ink-muted)]" />
             </div>
           </FilterField>
 
@@ -342,7 +342,7 @@ export default function GraficosContent() {
                 setStart(e.target.value);
                 setActivePreset(null);
               }}
-              className="h-full bg-transparent px-2 text-[12.5px] text-slate-900 outline-none"
+              className="h-full bg-transparent px-2 text-[13px] text-[var(--ink)] outline-none"
             />
           </FilterField>
 
@@ -354,21 +354,17 @@ export default function GraficosContent() {
                 setEnd(e.target.value);
                 setActivePreset(null);
               }}
-              className="h-full bg-transparent px-2 text-[12.5px] text-slate-900 outline-none"
+              className="h-full bg-transparent px-2 text-[13px] text-[var(--ink)] outline-none"
             />
           </FilterField>
 
-          <div className="flex h-8 items-center gap-0.5 rounded-md bg-slate-100 p-0.5 ring-1 ring-inset ring-slate-200">
+          <div className="tv-seg">
             {PRESETS.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => applyPreset(key)}
-                className={`h-full whitespace-nowrap rounded-[4px] px-2.5 text-[12px] font-semibold transition-colors ${
-                  activePreset === key
-                    ? 'bg-white text-[#113EB9] shadow-sm'
-                    : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
-                }`}
+                aria-pressed={activePreset === key}
               >
                 {label}
               </button>
@@ -383,9 +379,9 @@ export default function GraficosContent() {
                 max={300}
                 value={limit}
                 onChange={(e) => setLimit(Math.max(1, Number(e.target.value) || 1))}
-                className="h-full w-12 bg-transparent pl-2 text-[12.5px] text-slate-900 outline-none"
+                className="h-full w-12 bg-transparent pl-2 text-[13px] text-[var(--ink)] outline-none"
               />
-              <span className="pr-2 text-[11px] text-slate-500">km/h</span>
+              <span className="pr-2 text-[12px] text-[var(--ink-muted)]">km/h</span>
             </div>
           </FilterField>
 
@@ -393,7 +389,7 @@ export default function GraficosContent() {
             type="button"
             onClick={handleGenerate}
             disabled={!units.length}
-            className="ml-auto flex h-8 items-center gap-1.5 rounded-md bg-[#FB7B0F] px-3.5 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#e56d09] disabled:opacity-50"
+            className="tv-btn tv-btn--primary ml-auto disabled:pointer-events-none disabled:opacity-50"
           >
             <BarChart3 size={15} />
             Generar
@@ -401,7 +397,7 @@ export default function GraficosContent() {
         </div>
 
         {formError && (
-          <div className="flex items-center gap-1.5 border-t border-red-200 bg-red-50 px-4 py-1.5 text-[12.5px] font-medium text-red-700">
+          <div className="flex items-center gap-1.5 border-t border-[var(--danger-subtle)] bg-[var(--danger-subtle)] px-4 py-1.5 text-[13px] font-medium text-[var(--danger)]">
             <AlertCircle size={14} />
             {formError}
           </div>
@@ -410,15 +406,15 @@ export default function GraficosContent() {
 
       <div>
         {!range ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-16 text-center text-slate-500 shadow-sm">
-            <BarChart3 size={40} className="text-slate-300" />
+          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-16 text-center text-[var(--ink-muted)] shadow-[var(--shadow-card)]">
+            <BarChart3 size={40} className="text-[var(--ink-subtle)]" />
             {unitsStatus === 'ready' && !units.length ? (
-              <p className="text-[15px] font-semibold text-slate-600">No hay unidades con telemetría en esta cuenta</p>
+              <p className="text-[15px] font-semibold text-[var(--ink-muted)]">No hay unidades con telemetría en esta cuenta</p>
             ) : unitsStatus === 'error' ? (
-              <p className="text-[15px] font-semibold text-slate-600">No se pudo cargar la lista de unidades</p>
+              <p className="text-[15px] font-semibold text-[var(--ink-muted)]">No se pudo cargar la lista de unidades</p>
             ) : (
               <>
-                <p className="text-[15px] font-semibold text-slate-600">Elige una unidad con telemetría y un rango de fechas</p>
+                <p className="text-[15px] font-semibold text-[var(--ink-muted)]">Elige una unidad con telemetría y un rango de fechas</p>
                 <p className="text-[13px]">
                   Se cargarán los gráficos de velocidad, reporte general, detalle de recorrido, combustible, ignición, paradas y kilometraje.
                 </p>
@@ -426,23 +422,21 @@ export default function GraficosContent() {
             )}
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
-            <div className="rounded-lg border border-slate-200 bg-white px-2 pb-1 pt-2 shadow-sm">
+          <div className="flex flex-col gap-4">
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2 pb-1 pt-2 shadow-[var(--shadow-card)]">
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2 px-3">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <span className="text-[12px] font-medium text-[var(--ink-muted)]">
                   Rango visible · mueve o ajusta la ventana para recorrer todos los gráficos
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-slate-400">Ver de a</span>
-                  <div className="flex h-7 items-center gap-0.5 rounded-md bg-slate-100 p-0.5 ring-1 ring-inset ring-slate-200">
+                  <span className="text-[12px] text-[var(--ink-subtle)]">Ver de a</span>
+                  <div className="tv-seg">
                     {VENTANAS.map(([v, label]) => (
                       <button
                         key={v}
                         type="button"
                         onClick={() => setVentanaSel(v)}
-                        className={`h-full whitespace-nowrap rounded-[4px] px-2.5 text-[11.5px] font-semibold transition-colors ${
-                          ventanaSel === v ? 'bg-white text-[#113EB9] shadow-sm' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
-                        }`}
+                        aria-pressed={ventanaSel === v}
                       >
                         {label}
                       </button>
@@ -453,7 +447,7 @@ export default function GraficosContent() {
               {navigatorPoints.length ? (
                 <EChart option={navigatorChart!} height={58} group={TIME_GROUP} />
               ) : (
-                <div className="flex h-[58px] items-center justify-center text-[12px] text-slate-400">
+                <div className="flex h-[58px] items-center justify-center text-[12px] text-[var(--ink-subtle)]">
                   {[speed, general, route].some((s) => s.status === 'loading') ? 'Cargando…' : 'Sin datos de velocidad'}
                 </div>
               )}
@@ -466,9 +460,9 @@ export default function GraficosContent() {
               empty={!speed.data.length}
               stats={
                 speedStats && [
-                  ['Máxima', `${Math.round(speedStats.max)} km/h`, speedStats.max > limit ? 'text-red-600' : ''],
+                  ['Máxima', `${Math.round(speedStats.max)} km/h`, speedStats.max > limit ? 'text-[var(--danger)]' : ''],
                   ['Promedio en marcha', `${speedStats.avg.toFixed(1)} km/h`],
-                  [`Sobre ${limit} km/h`, `${speedStats.over} registros`, speedStats.over ? 'text-red-600' : ''],
+                  [`Sobre ${limit} km/h`, `${speedStats.over} registros`, speedStats.over ? 'text-[var(--danger)]' : ''],
                   ['Registros', speedStats.total.toLocaleString('en-US')],
                 ]
               }
@@ -510,13 +504,13 @@ export default function GraficosContent() {
               legend={
                 <div className="flex flex-wrap items-center gap-3">
                   {SPEED_BANDS.map((b) => (
-                    <span key={b.label} className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <span key={b.label} className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
                       <span className="h-2 w-2 rounded-full" style={{ backgroundColor: b.color }} />
                       {b.label}
                     </span>
                   ))}
-                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                    <span className="w-3 border-t-2 border-dashed border-slate-700" />
+                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
+                    <span className="w-3 border-t-2 border-dashed border-[var(--ink-muted)]" />
                     Distancia (km, eje derecho)
                   </span>
                 </div>
@@ -534,39 +528,39 @@ export default function GraficosContent() {
               emptyText="Esta unidad no reporta datos de combustible en este rango"
               stats={
                 fuelStats && [
-                  ['Consumido', `${formatKm(fuelStats.litros)} L · ${toGallons(fuelStats.litros).toFixed(1)} gal`, 'text-[#FB7B0F]'],
+                  ['Consumido', `${formatKm(fuelStats.litros)} L · ${toGallons(fuelStats.litros).toFixed(1)} gal`, 'text-[var(--ink)]'],
                   ['Rendimiento', fuelStats.kmPerGal !== null ? `${fuelStats.kmPerGal.toFixed(2)} km/gal` : '—'],
                   [
                     'Nivel inicio → fin',
                     fuelStats.inicio !== null && fuelStats.fin !== null ? `${Math.round(fuelStats.inicio)}% → ${Math.round(fuelStats.fin)}%` : '—',
-                    fuelStats.fin !== null && fuelStats.fin < FUEL_RESERVE_PCT ? 'text-red-600' : '',
+                    fuelStats.fin !== null && fuelStats.fin < FUEL_RESERVE_PCT ? 'text-[var(--danger)]' : '',
                   ],
-                  ['Recargas', String(fuelStats.recargas), fuelStats.recargas ? 'text-green-700' : ''],
+                  ['Recargas', String(fuelStats.recargas), fuelStats.recargas ? 'text-[var(--success)]' : ''],
                   ...(fuelStats.caidas
-                    ? [['Caídas bruscas', String(fuelStats.caidas), 'text-red-600'] as const]
+                    ? [['Caídas bruscas', String(fuelStats.caidas), 'text-[var(--danger)]'] as const]
                     : []),
                 ]
               }
               legend={
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
                     <span className="h-2 w-3 rounded-sm" style={{ backgroundColor: FUEL_LEVEL_COLOR, opacity: 0.7 }} />
                     Nivel del tanque (%)
                   </span>
-                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
                     <span className="w-3 border-t-2" style={{ borderColor: FUEL_CONSUMED_COLOR }} />
                     Litros consumidos (eje derecho)
                   </span>
-                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FUEL_REFILL_COLOR }} />
                     Recarga
                   </span>
-                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FUEL_DROP_COLOR }} />
                     Caída brusca detenido
                   </span>
-                  <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                    <span className="h-2 w-3 rounded-sm bg-red-100" />
+                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
+                    <span className="h-2 w-3 rounded-sm bg-[var(--danger-subtle)]" />
                     Reserva (&lt; {FUEL_RESERVE_PCT}%)
                   </span>
                 </div>
@@ -586,10 +580,10 @@ export default function GraficosContent() {
               placeholderHeight={170}
               stats={
                 ignitionStats && [
-                  ['Encendido', formatSeconds(ignitionStats.onSec), 'text-green-700'],
-                  ['En ralentí', formatSeconds(ignitionStats.idleSec), ignitionStats.idleSec ? 'text-amber-600' : ''],
+                  ['Encendido', formatSeconds(ignitionStats.onSec), 'text-[var(--success)]'],
+                  ['En ralentí', formatSeconds(ignitionStats.idleSec), ignitionStats.idleSec ? 'text-[var(--warning)]' : ''],
                   ['Apagado', formatSeconds(ignitionStats.offSec)],
-                  ...(ignitionStats.noDataSec ? [['Sin dato', formatSeconds(ignitionStats.noDataSec), 'text-slate-500'] as const] : []),
+                  ...(ignitionStats.noDataSec ? [['Sin dato', formatSeconds(ignitionStats.noDataSec), 'text-[var(--ink-muted)]'] as const] : []),
                   ['Veces encendido', String(ignitionStats.timesOn)],
                 ]
               }
@@ -603,9 +597,9 @@ export default function GraficosContent() {
                       ['sin_dato', 'Sin dato (el equipo no reportó)'],
                     ] as const
                   ).map(([key, label]) => (
-                    <span key={key} className="flex items-center gap-1.5 text-[11px] text-slate-500" title={IGNITION_LABELS[key]}>
+                    <span key={key} className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]" title={IGNITION_LABELS[key]}>
                       <span
-                        className={`h-2.5 w-4 rounded-sm ${key === 'sin_dato' ? 'border border-dashed border-slate-400' : ''}`}
+                        className={`h-2.5 w-4 rounded-sm ${key === 'sin_dato' ? 'border border-dashed border-[var(--border-strong)]' : ''}`}
                         style={{ backgroundColor: IGNITION_COLORS[key] }}
                       />
                       {label}
@@ -617,7 +611,7 @@ export default function GraficosContent() {
               <EChart option={ignitionChart!} height={150} group={TIME_GROUP} brushZoom />
             </ChartCard>
 
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 title="Paradas"
                 subtitle="Cada barra es una parada: su ancho es lo que duró"
@@ -635,12 +629,12 @@ export default function GraficosContent() {
                   <div className="flex items-center gap-3">
                     {(
                       [
-                        ['#f59e0b', '< 15 min'],
-                        ['#FB7B0F', '15 – 60 min'],
-                        ['#dc2626', '> 1 h'],
+                        ['#C3CCD8', '< 15 min'],
+                        ['#A14A07', '15 – 60 min'],
+                        ['#C2312F', '> 1 h'],
                       ] as const
                     ).map(([color, label]) => (
-                      <span key={label} className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                      <span key={label} className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
                         <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: color }} />
                         {label}
                       </span>
@@ -662,7 +656,7 @@ export default function GraficosContent() {
                     [
                       query.unit.toUpperCase(),
                       kmStats.own !== null ? `${formatKm(kmStats.own)} km` : 'Sin datos',
-                      'text-[#FB7B0F]',
+                      'text-[var(--ink)]',
                     ],
                     ['Posición', kmStats.rank ? `${kmStats.rank} de ${kmStats.units}` : '—'],
                     ['Total flota', `${formatKm(kmStats.total)} km`],
@@ -673,7 +667,7 @@ export default function GraficosContent() {
               </ChartCard>
             </div>
 
-            <p className="flex items-center justify-center gap-1.5 pb-2 text-[11.5px] text-slate-400">
+            <p className="flex items-center justify-center gap-1.5 pb-2 text-[12px] text-[var(--ink-subtle)]">
               <RotateCcw size={12} />
               Usa el ícono de deshacer de cada gráfico o la ventana de arriba para volver a ver todo el rango.
             </p>

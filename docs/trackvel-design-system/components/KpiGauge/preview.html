@@ -1,0 +1,26 @@
+<!-- @dsCard group="Datos" height=260 width=960 subtitle="Medidor KPI con umbral" -->
+<div class="tv" id="root" style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:16px;background:var(--bg-canvas)"></div>
+<script>
+(function(){
+  var ARC='M14.97 86 A52 52 0 1 1 105.03 86';
+  function gauge(o){
+    var pct=Math.max(0,Math.min(100,(o.value-o.min)/(o.max-o.min)*100));
+    var zone=o.alert!=null?(o.alert-o.min)/(o.max-o.min)*100:null;
+    return '<div class="tv-card tv-kpi">'+
+      '<div class="tv-kpi__head"><div><p class="tv-kpi__label">'+o.label+'</p><p class="tv-kpi__hint">'+o.hint+'</p></div>'+(o.badge||'')+'</div>'+
+      '<div class="tv-kpi__gauge"><svg viewBox="0 0 120 104" aria-hidden="true">'+
+      '<path class="tv-kpi__track" d="'+ARC+'" pathLength="100"/>'+
+      (zone!=null?'<path class="tv-kpi__zone" d="'+ARC+'" pathLength="100" stroke-dasharray="0 '+zone.toFixed(1)+' '+(100-zone).toFixed(1)+' 0"/>':'')+
+      (pct>0?'<path class="tv-kpi__bar '+o.tone+'" d="'+ARC+'" pathLength="100" stroke-dasharray="'+pct.toFixed(1)+' 100"/>':'')+
+      '</svg><div class="tv-kpi__value"><span class="tv-kpi__num">'+o.display+'</span><span class="tv-kpi__unit">'+o.unit+'</span></div></div>'+
+      '<div class="tv-kpi__scale"><span>'+o.min+'</span><span>'+o.maxLabel+'</span></div></div>';
+  }
+  window.tvGauge=gauge;
+  document.getElementById('root').innerHTML=[
+    gauge({label:'Combustible',hint:'Nivel del tanque',value:87,min:0,max:100,display:'87',unit:'%',tone:'is-fuel',maxLabel:'100'}),
+    gauge({label:'RPM del motor',hint:'Máx. configurado 2,500',value:656,min:0,max:3000,alert:2500,display:'656',unit:'rpm',tone:'',maxLabel:'3,000'}),
+    gauge({label:'Velocidad',hint:'Del vehículo (CAN)',value:0,min:0,max:120,alert:90,display:'0',unit:'km/h',tone:'',maxLabel:'120'}),
+    gauge({label:'Temp. del motor',hint:'Alerta desde 98 °C',value:84,min:40,max:120,alert:98,display:'84',unit:'°C',tone:'is-ok',maxLabel:'120'})
+  ].join('');
+})();
+</script>

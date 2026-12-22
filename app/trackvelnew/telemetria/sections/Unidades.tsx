@@ -1,271 +1,535 @@
 'use client';
-import React, { useMemo, useState } from 'react';
-import { BatteryMedium, Clock, Cpu, Fuel, Gauge, Power, Search, Thermometer, TriangleAlert } from 'lucide-react';
-import EChartTel, { AXIS_TEXT, FONT, GRID_LINE, tooltipBase } from '../EChartTel';
-import { EstadoBadge, Panel, fuelColor, nf, tempClass } from '../ui';
-import { FALLAS_DTC, FLOTA_TELEMETRIA, UnidadTelemetria, serie24h } from '../telemetriaData';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  BatteryCharging,
+  BatteryMedium,
+  Clock,
+  Cpu,
+  DoorClosed,
+  Fuel,
+  Gauge,
+  KeyRound,
+  Loader2,
+  Map as MapIcon,
+  MapPin,
+  Milestone,
+  Power,
+  RadioTower,
+  Satellite,
+  Search,
+  Signal,
+  Thermometer,
+  Timer,
+  User,
+  WifiOff,
+} from 'lucide-react';
+import { useApi } from '@/context/ApiContext';
+import { useUsername } from '@/hooks/useUsername';
+import { calidadGps, fmt, fmtHoras, nivelCombustible, nivelTemp, nivelVoltaje } from '@/app/request/telemetriaTeltonika';
+import EChartTel, { FONT, MONO, tooltipBase } from '../EChartTel';
+import { ConductorTelemetria, listarConductores } from '../conductoresApi';
+import { CONFIG_POR_DEFECTO, obtenerConfiguracion } from '../eficienciaApi';
+import { EMPTY_FUEL, fetchFuel, FuelReport } from '../graficos/data';
+import { toInputValue, useSlot } from '../graficos/compartido';
+import { estadoDe, haceTexto, puntoEnVivo, resumenDesde, UnidadEnVivo, useAhora, useUnidadesEnVivo } from '../unidades/enVivo';
+import { BadgeEstado, Dato, KpiGauge, Resumen24h, TarjetaDatos, Tono, useColores } from '../unidades/componentes';
 
-function gaugeOption(value: number, max: number, unit: string, color: string, splits: [number, string][]) {
-  return {
-    series: [
-      {
-        type: 'gauge',
-        min: 0,
-        max,
-        startAngle: 210,
-        endAngle: -30,
-        radius: '96%',
-        center: ['50%', '58%'],
-        progress: { show: true, width: 10, itemStyle: { color } },
-        axisLine: { lineStyle: { width: 10, color: splits.map(([p, c]) => [p, c]) } },
-        axisTick: { show: false },
-        splitLine: { show: false },
-        axisLabel: { show: false },
-        pointer: { show: false },
-        anchor: { show: false },
-        title: { show: false },
-        detail: {
-          valueAnimation: false,
-          offsetCenter: [0, '8%'],
-          fontSize: 20,
-          fontWeight: 700,
-          fontFamily: FONT,
-          color: '#0f172a',
-          formatter: (v: number) => `{v|${nf(v)}}\n{u|${unit}}`,
-          rich: {
-            v: { fontSize: 20, fontWeight: 700, color: '#0f172a', fontFamily: FONT },
-            u: { fontSize: 11, color: AXIS_TEXT, fontFamily: FONT, padding: [2, 0, 0, 0] },
-          },
-        },
-        data: [{ value }],
-      },
-    ],
-  };
+const DIA_MS = 86400000;
+/** Si la pestaña estuvo oculta más de esto, se vuelve a pedir el historial para no dejar huecos */
+const RECARGAR_TRAS_MS = 2 * 60000;
+
+/** Los tres gráficos de 24 h comparten eje X y ancho de eje Y (px) */
+const GRAFICOS = {
+  alto: 424,
+  izquierda: 48,
+  combustible: { titulo: 0, top: 26, alto: 80 },
+  velocidad: { titulo: 126, top: 152, alto: 100 },
+  rpm: { titulo: 272, top: 298, alto: 100 },
+};
+
+type Filtro = 'todas' | 'ruta' | 'alertas';
+
+/** Sin señal, combustible crítico, motor caliente, RPM sobre el máximo o problema de batería */
+function enAlerta(u: UnidadEnVivo, ahora: number, rpmMax: number) {
+  const t = u.tel;
+  const mal = (n: string) => n === 'alerta' || n === 'critico';
+  return (
+    estadoDe(u, ahora) === 'Sin señal' ||
+    nivelCombustible(t.combustiblePct) === 'critico' ||
+    mal(nivelTemp(t.tempMotor)) ||
+    (t.rpm ?? 0) > rpmMax ||
+    mal(nivelVoltaje(t.voltaje, t.sistemaVolt, t.estadoMotor === 'marcha').nivel)
+  );
+}
+
+/** Máximo de RPM de la cuenta (Conducción eficiente → Configurar puntaje) */
+function useRpmMax(username: string | null) {
+  const [rpmMax, setRpmMax] = useState(CONFIG_POR_DEFECTO.rpmMax);
+  useEffect(() => {
+    if (!username) return;
+    let vivo = true;
+    obtenerConfiguracion(username)
+      .then((c) => {
+        if (vivo && c?.rpmMax) setRpmMax(c.rpmMax);
+      })
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [username]);
+  return rpmMax;
+}
+
+/** Nombre de cada conductor por su llave iButton */
+export function useConductores(username: string | null) {
+  const [lista, setLista] = useState<ConductorTelemetria[]>([]);
+  useEffect(() => {
+    if (!username) return;
+    let vivo = true;
+    listarConductores(username)
+      .then((l) => vivo && setLista(l))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [username]);
+  return useMemo(() => {
+    const porLlave = new Map(
+      lista.filter((c) => c.codigoIbutton).map((c) => [c.codigoIbutton!.toUpperCase(), `${c.nombres} ${c.apellidos}`.trim()]),
+    );
+    return (u: UnidadEnVivo) => {
+      const llave = u.tel.conductorIbutton;
+      return llave ? porLlave.get(llave) ?? `Llave ${llave} sin registrar` : 'Sin llave iButton';
+    };
+  }, [lista]);
 }
 
 export default function Unidades({ unidadInicial }: { unidadInicial?: string }) {
+  const { baseUrl } = useApi();
+  const { username } = useUsername();
+  const { unidades, cargado, error, desfase } = useUnidadesEnVivo(baseUrl, username);
+  const ahora = useAhora(desfase);
+  const conductorDe = useConductores(username);
+  const rpmMax = useRpmMax(username);
   const [query, setQuery] = useState('');
-  const [sel, setSel] = useState<string>(
-    FLOTA_TELEMETRIA.find((u) => u.placa === unidadInicial?.toUpperCase())?.placa ?? FLOTA_TELEMETRIA[0].placa,
-  );
-  const lista = FLOTA_TELEMETRIA.filter(
-    (u) =>
-      u.placa.toLowerCase().includes(query.toLowerCase()) ||
-      u.conductor.toLowerCase().includes(query.toLowerCase()),
-  );
-  const unidad = FLOTA_TELEMETRIA.find((u) => u.placa === sel)!;
+  const [filtro, setFiltro] = useState<Filtro>('todas');
+  const [sel, setSel] = useState(unidadInicial?.toUpperCase() ?? '');
+
+  const q = query.trim().toLowerCase();
+  const porFiltro: Record<Filtro, UnidadEnVivo[]> = {
+    todas: unidades,
+    ruta: unidades.filter((u) => estadoDe(u, ahora) === 'En marcha'),
+    alertas: unidades.filter((u) => enAlerta(u, ahora, rpmMax)),
+  };
+  const lista = porFiltro[filtro].filter((u) => u.placa.toLowerCase().includes(q) || conductorDe(u).toLowerCase().includes(q));
+  const unidad = unidades.find((u) => u.placa === sel) ?? unidades[0];
 
   return (
-    <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-[300px_1fr]">
-      <Panel bodyClassName="p-0" className="lg:max-h-[calc(100vh-120px)]">
-        <div className="border-b border-slate-100 p-2.5">
-          <div className="flex h-8 items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 focus-within:border-[#113EB9] focus-within:bg-white">
-            <Search size={14} className="text-slate-400" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar placa o conductor"
-              className="h-full w-full bg-transparent text-[12.5px] outline-none placeholder:text-slate-400"
-            />
-          </div>
+    <div className="tv flex flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="tv-page-title">Unidades en vivo</h2>
+          <p className="tv-card__sub mt-0.5">Datos CAN en tiempo real por unidad</p>
         </div>
-        <ul className="max-h-[320px] overflow-y-auto lg:max-h-none">
-          {lista.map((u) => (
-            <li key={u.placa}>
-              <button
-                onClick={() => setSel(u.placa)}
-                className={`flex w-full items-center gap-2.5 border-l-[3px] px-3 py-2 text-left transition-colors ${
-                  sel === u.placa ? 'border-[#FB7B0F] bg-blue-50/70' : 'border-transparent hover:bg-slate-50'
-                }`}
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-[12.5px] font-bold text-slate-800">{u.placa}</p>
-                  <p className="truncate text-[11px] text-slate-500">{u.conductor}</p>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                  <EstadoBadge estado={u.estado} />
-                  <span className="flex items-center gap-1 text-[11px] font-semibold tabular-nums text-slate-600">
-                    <Fuel size={11} style={{ color: fuelColor(u.combustiblePct) }} />
-                    {Math.round(u.combustiblePct)}%
-                  </span>
-                </div>
-              </button>
-            </li>
-          ))}
-          {lista.length === 0 && <li className="px-3 py-6 text-center text-[12px] text-slate-400">Sin resultados</li>}
-        </ul>
-      </Panel>
+        {unidad && (
+          <a
+            href={`https://www.google.com/maps?q=${unidad.lat},${unidad.lng}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`Ver ${unidad.placa} en Google Maps`}
+            className="tv-btn tv-btn--primary"
+          >
+            <MapIcon className="tv-icon" /> Ver en mapa
+          </a>
+        )}
+      </div>
 
-      <DetalleUnidad unidad={unidad} />
+      {!unidad ? (
+        <section className="tv-card flex flex-col items-center gap-2 px-4 py-16 text-center text-[13px] text-[var(--ink-muted)]">
+          {error ? (
+            <>
+              <WifiOff size={28} strokeWidth={1.5} /> No se pudo conectar con el servidor. Reintentando…
+            </>
+          ) : cargado ? (
+            <>
+              <Gauge size={28} strokeWidth={1.5} /> No hay unidades con telemetría en esta cuenta
+            </>
+          ) : (
+            <>
+              <Loader2 size={24} strokeWidth={1.75} className="animate-spin text-[var(--primary)]" /> Cargando unidades…
+            </>
+          )}
+        </section>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+          <section className="tv-card flex min-w-0 flex-col">
+            <div className="flex flex-col gap-2.5 border-b border-[var(--border)] p-3">
+              <label className="tv-input">
+                <Search className="tv-icon" />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar placa o conductor" />
+              </label>
+              <div className="tv-seg self-start" role="group" aria-label="Filtrar unidades">
+                {(
+                  [
+                    ['todas', 'Todas'],
+                    ['ruta', 'En ruta'],
+                    ['alertas', 'Alertas'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    aria-pressed={filtro === id}
+                    onClick={() => setFiltro(id)}
+                    title={id === 'alertas' ? 'Sin señal, combustible bajo, motor caliente, RPM sobre el máximo o problema de batería' : undefined}
+                  >
+                    {label} <span className="tv-num">{porFiltro[id].length}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div role="listbox" aria-label="Unidades" className="flex max-h-[320px] flex-col gap-0.5 overflow-y-auto p-2 lg:max-h-[calc(100vh-290px)]">
+              {lista.map((u) => (
+                <button key={u.id} role="option" aria-selected={unidad.id === u.id} onClick={() => setSel(u.placa)} className="tv-unit flex-shrink-0">
+                  <span className="tv-unit__plate">{u.placa}</span>
+                  <BadgeEstado estado={estadoDe(u, ahora)} />
+                  <span className="tv-unit__meta">
+                    <span>{conductorDe(u)}</span>
+                  </span>
+                  {u.tel.combustiblePct !== undefined && (
+                    <span className="tv-unit__fuel" title="Nivel de combustible">
+                      <span className="tv-unit__fuelbar">
+                        <span style={{ width: `${Math.min(100, u.tel.combustiblePct)}%` }} />
+                      </span>
+                      {Math.round(u.tel.combustiblePct)}%
+                    </span>
+                  )}
+                </button>
+              ))}
+              {lista.length === 0 && <p className="px-3 py-6 text-center text-[13px] text-[var(--ink-subtle)]">Sin resultados</p>}
+            </div>
+          </section>
+
+          <DetalleUnidad
+            key={unidad.id}
+            unidad={unidad}
+            conductor={conductorDe(unidad)}
+            rpmMax={rpmMax}
+            ahora={ahora}
+            sinConexion={error}
+            baseUrl={baseUrl}
+            username={username ?? ''}
+          />
+        </div>
+      )}
     </div>
   );
 }
 
-function DetalleUnidad({ unidad: u }: { unidad: UnidadTelemetria }) {
-  const serie = useMemo(() => serie24h(u.placa), [u.placa]);
-  const fallas = FALLAS_DTC.filter((f) => f.placa === u.placa && f.estado !== 'Resuelta');
+/** Historial de 24 h (una sola vez, pesa varios MB) + cada reporte en vivo que va llegando */
+function useUltimas24h(u: UnidadEnVivo, baseUrl: string, username: string) {
+  const [hist, setHist] = useSlot<FuelReport>(EMPTY_FUEL);
+  const [vivos, setVivos] = useState(() => [puntoEnVivo(u)]);
+  const [recarga, setRecarga] = useState(0);
+
+  useEffect(() => {
+    let vigente = true;
+    // Al recargar se conserva lo que ya se ve
+    setHist((h) => (h.data.points.length ? h : { status: 'loading', data: EMPTY_FUEL }));
+    const fin = new Date();
+    fetchFuel(baseUrl, toInputValue(new Date(fin.getTime() - DIA_MS)), toInputValue(fin), u.id, username)
+      .then((data) => vigente && setHist({ status: 'ready', data }))
+      .catch(() => vigente && setHist((h) => (h.data.points.length ? h : { status: 'error', data: EMPTY_FUEL })));
+    return () => {
+      vigente = false;
+    };
+  }, [baseUrl, username, u.id, recarga, setHist]);
+
+  useEffect(() => {
+    setVivos((v) => (v.length && v[v.length - 1].t >= u.t ? v : [...v, puntoEnVivo(u)]));
+  }, [u]);
+
+  const ocultaDesde = useRef(0);
+  useEffect(() => {
+    const cambio = () => {
+      if (document.visibilityState === 'hidden') ocultaDesde.current = Date.now();
+      else if (ocultaDesde.current && Date.now() - ocultaDesde.current > RECARGAR_TRAS_MS) setRecarga((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', cambio);
+    return () => document.removeEventListener('visibilitychange', cambio);
+  }, []);
+
+  const puntos = useMemo(() => {
+    const h = hist.data.points;
+    const ultimo = h.length ? h[h.length - 1].t : 0;
+    const desde = u.t - DIA_MS;
+    return [...h, ...vivos.filter((p) => p.t > ultimo)].filter((p) => p.t >= desde);
+  }, [hist.data.points, vivos, u.t]);
+
+  return { status: hist.status, puntos, eventos: hist.data.events, resumen: hist.data.summary };
+}
+
+function DetalleUnidad({
+  unidad: u,
+  conductor,
+  rpmMax,
+  ahora,
+  sinConexion,
+  baseUrl,
+  username,
+}: {
+  unidad: UnidadEnVivo;
+  conductor: string;
+  rpmMax: number;
+  ahora: number;
+  sinConexion: boolean;
+  baseUrl: string;
+  username: string;
+}) {
+  const t = u.tel;
+  const { status, puntos, eventos, resumen } = useUltimas24h(u, baseUrl, username);
+
+  const medianoche = new Date(u.t).setHours(0, 0, 0, 0);
+  const hoy = useMemo(() => resumenDesde(puntos, medianoche), [puntos, medianoche]);
+
+  const ultimas24h = useMemo(() => resumenDesde(puntos, 0), [puntos]);
+  const c = useColores();
 
   const lineas = useMemo(() => {
-    const horas = serie.puntos.map((p) => p.hora);
-    const markPoints = [
-      { coord: [serie.recarga, serie.puntos[serie.recarga].combustible], value: 'Recarga', itemStyle: { color: '#10b981' } },
-      ...(serie.caida >= 0
-        ? [{ coord: [serie.caida, serie.puntos[serie.caida].combustible], value: 'Caída', itemStyle: { color: '#dc2626' } }]
-        : []),
-    ];
+    const ejeX = {
+      type: 'time',
+      min: u.t - DIA_MS,
+      max: u.t,
+      axisTick: { show: false },
+      axisLine: { show: false },
+      splitLine: { show: false },
+    };
+    const etiqueta = { color: c['ink-subtle'], fontSize: 11, fontFamily: MONO };
+    const ejeY = {
+      type: 'value',
+      min: 0,
+      splitNumber: 4,
+      axisLabel: { ...etiqueta, margin: 8 },
+      splitLine: { lineStyle: { color: c.border } },
+    };
+    const caja = (g: { top: number; alto: number }) => ({ left: GRAFICOS.izquierda, right: 4, top: g.top, height: g.alto });
+    const linea = { type: 'line', showSymbol: false, connectNulls: false };
+    const UNIDAD: Record<string, string> = { Combustible: '%', Velocidad: 'km/h', RPM: 'rpm' };
     return {
+      animation: false,
       textStyle: { fontFamily: FONT },
-      tooltip: { ...tooltipBase, trigger: 'axis' },
-      legend: { top: 0, right: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: AXIS_TEXT, fontSize: 11 } },
-      grid: [
-        { left: 46, right: 50, top: 30, height: '36%' },
-        { left: 46, right: 50, top: '60%', height: '30%' },
-      ],
+      // Al pasar el mouse se ven los tres valores de ese momento
+      axisPointer: { link: [{ xAxisIndex: 'all' }] },
+      tooltip: {
+        ...tooltipBase,
+        trigger: 'axis',
+        formatter: (ps: { marker: string; seriesName: string; value: [number, number | null] }[]) => {
+          const f = new Date(ps[0].value[0]);
+          const fecha = f.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit' });
+          const hora = f.toLocaleTimeString('es-PE', { hour12: false });
+          return [`${fecha} ${hora}`, ...ps.map((p) => `${p.marker}${p.seriesName}: <b>${p.value[1] ?? '—'}</b> ${UNIDAD[p.seriesName]}`)].join('<br/>');
+        },
+      },
+      grid: [caja(GRAFICOS.combustible), caja(GRAFICOS.velocidad), caja(GRAFICOS.rpm)],
       xAxis: [
-        { type: 'category', data: horas, gridIndex: 0, axisLabel: { show: false }, axisTick: { show: false }, axisLine: { lineStyle: { color: '#cbd5e1' } } },
-        { type: 'category', data: horas, gridIndex: 1, axisLabel: { color: AXIS_TEXT, fontSize: 10.5, interval: 5 }, axisTick: { show: false }, axisLine: { lineStyle: { color: '#cbd5e1' } } },
+        { ...ejeX, gridIndex: 0, axisLabel: { show: false } },
+        { ...ejeX, gridIndex: 1, axisLabel: { show: false } },
+        {
+          ...ejeX,
+          gridIndex: 2,
+          axisLabel: {
+            ...etiqueta,
+            hideOverlap: true,
+            formatter: { day: '{b|{dd}/{MM}}', hour: '{HH}:{mm}', minute: '{HH}:{mm}' },
+            rich: { b: { fontWeight: 600, color: c.ink, fontSize: 11, fontFamily: MONO } },
+          },
+        },
       ],
       yAxis: [
-        { type: 'value', gridIndex: 0, name: 'Comb. %', min: 0, max: 100, nameTextStyle: { color: AXIS_TEXT, fontSize: 10.5 }, axisLabel: { color: AXIS_TEXT, fontSize: 10.5 }, splitLine: { lineStyle: { color: GRID_LINE } } },
-        { type: 'value', gridIndex: 0, name: '°C', min: 0, max: 120, position: 'right', nameTextStyle: { color: AXIS_TEXT, fontSize: 10.5 }, axisLabel: { color: AXIS_TEXT, fontSize: 10.5 }, splitLine: { show: false } },
-        { type: 'value', gridIndex: 1, name: 'km/h', nameTextStyle: { color: AXIS_TEXT, fontSize: 10.5 }, axisLabel: { color: AXIS_TEXT, fontSize: 10.5 }, splitLine: { lineStyle: { color: GRID_LINE } } },
-        { type: 'value', gridIndex: 1, name: 'RPM', position: 'right', nameTextStyle: { color: AXIS_TEXT, fontSize: 10.5 }, axisLabel: { color: AXIS_TEXT, fontSize: 10.5 }, splitLine: { show: false } },
+        { ...ejeY, gridIndex: 0, max: 100, interval: 25 },
+        { ...ejeY, gridIndex: 1 },
+        { ...ejeY, gridIndex: 2 },
       ],
       series: [
         {
-          name: 'Combustible %',
-          type: 'line',
+          ...linea,
+          name: 'Combustible',
           xAxisIndex: 0,
           yAxisIndex: 0,
-          showSymbol: false,
-          lineStyle: { width: 2.5, color: '#FB7B0F' },
-          itemStyle: { color: '#FB7B0F' },
-          areaStyle: { color: 'rgba(251,123,15,0.10)' },
-          data: serie.puntos.map((p) => p.combustible),
-          markPoint: { symbol: 'pin', symbolSize: 38, label: { fontSize: 9, color: '#fff' }, data: markPoints },
+          lineStyle: { width: 2, color: c.accent },
+          itemStyle: { color: c.accent },
+          areaStyle: { color: c['accent-subtle'], opacity: 1 },
+          data: puntos.map((p) => [p.t, p.level]),
+          markPoint: {
+            symbol: 'pin',
+            symbolSize: 38,
+            label: { fontSize: 9, color: '#fff' },
+            data: eventos
+              .filter((e) => e.t >= u.t - DIA_MS)
+              .map((e) => ({
+                coord: [e.t, e.to],
+                value: e.type === 'recarga' ? 'Recarga' : 'Caída',
+                itemStyle: { color: e.type === 'recarga' ? c.success : c.danger },
+              })),
+          },
         },
         {
-          name: 'Temp. motor',
-          type: 'line',
-          xAxisIndex: 0,
-          yAxisIndex: 1,
-          showSymbol: false,
-          lineStyle: { width: 1.5, color: '#dc2626', type: 'dashed' },
-          itemStyle: { color: '#dc2626' },
-          data: serie.puntos.map((p) => p.temp),
-        },
-        {
+          ...linea,
           name: 'Velocidad',
-          type: 'bar',
           xAxisIndex: 1,
-          yAxisIndex: 2,
-          barWidth: '60%',
-          itemStyle: { color: '#113EB9' },
-          data: serie.puntos.map((p) => p.velocidad),
+          yAxisIndex: 1,
+          lineStyle: { width: 1.5, color: c.primary },
+          itemStyle: { color: c.primary },
+          areaStyle: { color: c['primary-subtle'], opacity: 1 },
+          data: puntos.map((p) => [p.t, p.speed]),
         },
         {
+          ...linea,
           name: 'RPM',
-          type: 'line',
-          xAxisIndex: 1,
-          yAxisIndex: 3,
-          showSymbol: false,
-          lineStyle: { width: 1.5, color: '#0891b2' },
-          itemStyle: { color: '#0891b2' },
-          data: serie.puntos.map((p) => p.rpm),
+          xAxisIndex: 2,
+          yAxisIndex: 2,
+          lineStyle: { width: 1.5, color: c.teal },
+          itemStyle: { color: c.teal },
+          areaStyle: { color: c.teal, opacity: 0.14 },
+          data: puntos.map((p) => [p.t, p.rpm]),
         },
       ],
     };
-  }, [serie]);
+  }, [puntos, eventos, u.t, c]);
 
-  const datos: { icon: typeof Gauge; label: string; value: string; cls?: string }[] = [
-    { icon: Power, label: 'Ignición', value: u.ignicion ? 'Encendido' : 'Apagado', cls: u.ignicion ? 'text-emerald-600' : 'text-slate-500' },
-    { icon: Gauge, label: 'Velocidad (ECU)', value: `${u.velocidad} km/h` },
-    { icon: Cpu, label: 'Carga del motor', value: `${u.cargaMotor}%` },
-    { icon: BatteryMedium, label: 'Batería', value: `${u.bateriaV.toFixed(1)} V` },
-    { icon: Clock, label: 'Horas de motor', value: `${nf(u.horasMotor)} h` },
-    { icon: Gauge, label: 'Odómetro (CAN)', value: `${nf(u.odometro)} km` },
-    { icon: Fuel, label: 'Consumo hoy', value: `${u.consumoHoyL} L · ${u.rendimiento} km/L` },
-    { icon: Clock, label: 'Ralentí hoy', value: `${u.ralentiMin} min` },
+  const enMarcha = t.estadoMotor === 'marcha';
+  const volt = nivelVoltaje(t.voltaje, t.sistemaVolt, enMarcha);
+  const listo = status === 'ready';
+
+  const nTemp = nivelTemp(t.tempMotor);
+  const TONO_TEMP: Record<string, Tono> = { ok: 'is-ok', alerta: 'is-warn', critico: 'is-crit' };
+  const conLlave = !!t.conductorIbutton;
+
+  const vehiculo: Dato[] = [
+    { icon: Cpu, label: 'Motor', texto: true, value: t.estadoMotor === 'desconocido' ? undefined : enMarcha ? 'En marcha' : 'Detenido', nivel: enMarcha ? 'ok' : 'neutro' },
+    { icon: Power, label: 'Ignición', texto: true, value: t.contacto === undefined ? undefined : t.contacto ? 'Encendida' : 'Apagada', nivel: t.contacto ? 'ok' : 'neutro' },
+    { icon: Gauge, label: 'Acelerador', value: t.acelerador === undefined ? undefined : `${fmt(t.acelerador)} %` },
+    { icon: Thermometer, label: 'Temp. del motor', value: t.tempMotor === undefined ? undefined : `${fmt(t.tempMotor, 1)} °C`, nivel: nTemp === 'ok' ? 'neutro' : nTemp },
+    { icon: BatteryCharging, label: 'Batería', value: t.voltaje === undefined ? undefined : `${fmt(t.voltaje, 1)} V`, nota: volt.texto, nivel: volt.nivel === 'ok' ? 'neutro' : volt.nivel },
+    { icon: Milestone, label: 'Odómetro', value: t.odometroKm === undefined ? undefined : `${fmt(t.odometroKm)} km`, titulo: `Según ${t.odometroFuente}` },
+    { icon: Clock, label: 'Horas de motor', value: t.horasMotor === undefined ? undefined : fmtHoras(t.horasMotor), titulo: t.horasMotorFuente },
+    { icon: DoorClosed, label: 'Puertas', texto: true, value: t.puertasAbiertas === undefined ? undefined : t.puertasAbiertas ? `${t.puertasAbiertas} abierta(s)` : 'Cerradas', nivel: t.puertasAbiertas ? 'alerta' : 'neutro' },
+    { icon: Fuel, label: 'Consumo hoy', value: !listo || hoy.litros === null ? undefined : `${fmt(hoy.litros, 1)} L`, titulo: 'Desde las 00:00, según el contador del motor' },
+    { icon: Timer, label: 'Ralentí hoy', value: !listo || hoy.ralentiMs === null ? undefined : fmtHoras(hoy.ralentiMs / 3600000), titulo: 'Desde las 00:00: detenido con el motor girando' },
+  ];
+  const equipo: Dato[] = [
+    { icon: Satellite, label: 'Satélites', value: t.satelites === undefined ? undefined : String(t.satelites), nota: calidadGps(t.hdop) || undefined, titulo: 'Satélites y precisión del GPS' },
+    { icon: Signal, label: 'Señal celular', value: t.senal === undefined ? undefined : `${t.senal} / 5` },
+    { icon: RadioTower, label: 'Operadora', value: t.operador?.replace(/ \((\d+)\)$/, ' · $1') },
+    { icon: BatteryMedium, label: 'Batería del GPS', value: t.bateriaInterna === undefined ? undefined : `${fmt(t.bateriaInterna, 2)} V` },
+    { icon: Activity, label: 'Modo', texto: true, value: t.modoReposo },
   ];
 
-  return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <Panel>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-[19px] font-bold text-slate-900">{u.placa}</h2>
-              <EstadoBadge estado={u.estado} />
-            </div>
-            <p className="text-[12px] text-slate-500">
-              {u.conductor} · {u.modelo} · Equipo {u.equipo}
-            </p>
-          </div>
-          <p className="ml-auto flex items-center gap-1 text-[11.5px] text-slate-500">
-            <Clock size={12} /> Último dato CAN {u.ultimoReporte}
-          </p>
-        </div>
-      </Panel>
+  const minRalenti = ultimas24h.ralentiMs === null ? null : Math.round(ultimas24h.ralentiMs / 60000);
+  const dato24h = (v: number | null | undefined, dec: number) => (!listo || v === null || v === undefined ? null : fmt(v, dec));
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <Panel title="Combustible" subtitle={`${u.combustibleL} L de ${u.tanqueL} L`}>
-          <EChartTel
-            height={150}
-            option={gaugeOption(u.combustiblePct, 100, '%', fuelColor(u.combustiblePct), [[0.2, '#fee2e2'], [0.35, '#fef3c7'], [1, '#e2e8f0']])}
-          />
-        </Panel>
-        <Panel title="RPM del motor" subtitle="Rango verde: 1.100 – 1.900">
-          <EChartTel
-            height={150}
-            option={gaugeOption(u.rpm, 3000, 'rpm', u.rpm > 2300 ? '#dc2626' : '#0891b2', [[0.77, '#e2e8f0'], [1, '#fee2e2']])}
-          />
-        </Panel>
-        <Panel title="Temperatura del motor" subtitle="Normal: 80 – 95 °C">
-          <EChartTel
-            height={150}
-            option={gaugeOption(u.tempMotor, 120, '°C', u.tempMotor >= 95 ? '#dc2626' : '#10b981', [[0.79, '#e2e8f0'], [1, '#fee2e2']])}
-          />
-        </Panel>
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <section className="tv-card flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="tv-plate">{u.placa}</span>
+            <BadgeEstado estado={estadoDe(u, ahora)} />
+            {!conLlave && <span className="tv-badge tv-badge--info tv-badge--plain">{conductor}</span>}
+          </div>
+          <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-[var(--ink-muted)]">
+            {conLlave && (
+              <span className="flex items-center gap-1.5">
+                {conductor.startsWith('Llave ') ? <KeyRound className="tv-icon" /> : <User className="tv-icon" />} {conductor}
+              </span>
+            )}
+            <span className="flex min-w-0 items-center gap-1.5">
+              <MapPin className="tv-icon" /> {u.direccion || `${u.lat.toFixed(5)}, ${u.lng.toFixed(5)}`}
+            </span>
+          </div>
+        </div>
+        <div className="text-right text-[12px] leading-4 text-[var(--ink-subtle)]">
+          {sinConexion ? (
+            <span className="flex items-center gap-1 text-[var(--warning)]">
+              <WifiOff className="tv-icon" /> Sin conexión, reintentando
+            </span>
+          ) : (
+            'Último dato'
+          )}
+          <div className="tv-num text-[14px] leading-5 text-[var(--ink)]">{haceTexto(u.t, ahora)}</div>
+        </div>
+      </section>
+
+      <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${t.tempMotor !== undefined ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
+        <KpiGauge
+          label="Combustible"
+          hint={t.combustibleL !== undefined ? `${fmt(t.combustibleL)} L en el tanque` : 'Nivel del tanque'}
+          value={t.combustiblePct}
+          max={100}
+          unit="%"
+          tono="is-fuel"
+        />
+        <KpiGauge
+          label="RPM del motor"
+          hint={`Máx. configurado ${fmt(rpmMax)}`}
+          value={t.rpm}
+          max={Math.max(3000, Math.ceil((rpmMax * 1.2) / 500) * 500)}
+          alerta={rpmMax}
+          unit="rpm"
+          tono={(t.rpm ?? 0) > rpmMax ? 'is-crit' : ''}
+        />
+        <KpiGauge label="Velocidad" hint={t.velocidadCan !== undefined ? 'Del vehículo (CAN)' : 'Del GPS'} value={u.velocidad} max={120} unit="km/h" />
+        {/* Solo si el equipo la envía (io115) */}
+        {t.tempMotor !== undefined && (
+          <KpiGauge label="Temp. del motor" hint="Alerta desde 98 °C" value={t.tempMotor} min={40} max={120} alerta={98} unit="°C" tono={TONO_TEMP[nTemp] ?? ''} />
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-        <Panel title="Últimas 24 horas" subtitle="Combustible, temperatura, velocidad y RPM" className="xl:col-span-2">
-          <EChartTel option={lineas} height={330} />
-        </Panel>
-        <div className="flex flex-col gap-3">
-          <Panel title="Datos del vehículo" bodyClassName="p-0">
-            <ul className="divide-y divide-slate-100">
-              {datos.map((d) => (
-                <li key={d.label} className="flex items-center gap-2.5 px-4 py-2">
-                  <d.icon size={14} className="text-slate-400" />
-                  <span className="flex-1 text-[12px] text-slate-500">{d.label}</span>
-                  <span className={`text-[12.5px] font-semibold tabular-nums text-slate-800 ${d.cls ?? ''}`}>{d.value}</span>
-                </li>
-              ))}
-              <li className="flex items-center gap-2.5 px-4 py-2">
-                <Thermometer size={14} className="text-slate-400" />
-                <span className="flex-1 text-[12px] text-slate-500">Temp. refrigerante</span>
-                <span className={`text-[12.5px] font-semibold tabular-nums ${tempClass(u.tempMotor)}`}>{u.tempMotor} °C</span>
-              </li>
-            </ul>
-          </Panel>
-          <Panel title="Fallas activas (DTC)" bodyClassName="p-3">
-            {fallas.length === 0 ? (
-              <p className="py-2 text-center text-[12px] text-slate-400">Sin códigos de falla</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {fallas.map((f) => (
-                  <li key={f.codigo} className="flex gap-2 rounded-md bg-red-50 p-2">
-                    <TriangleAlert size={15} className="mt-0.5 flex-shrink-0 text-red-600" />
-                    <div>
-                      <p className="text-[12px] font-bold text-red-800">{f.codigo} · {f.severidad}</p>
-                      <p className="text-[11.5px] text-red-700">{f.descripcion}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
+      <div className="grid grid-cols-1 items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_340px]">
+        <section className="tv-card min-w-0">
+          <header className="tv-card__head">
+            <div>
+              <h3 className="tv-card__title">Últimas 24 horas</h3>
+              <p className="tv-card__sub">Combustible, velocidad y RPM del motor</p>
+            </div>
+          </header>
+          <Resumen24h
+            datos={[
+              { label: 'Distancia', value: dato24h(resumen?.km, 1), unidad: 'km' },
+              { label: 'Consumo', value: dato24h(resumen?.liters, 1), unidad: 'L' },
+              { label: 'Rendimiento', value: dato24h(resumen?.kmPerGal, 2), unidad: 'km/gal' },
+              { label: 'Ralentí', value: !listo || minRalenti === null ? null : `${Math.floor(minRalenti / 60)}:${String(minRalenti % 60).padStart(2, '0')}`, unidad: 'h' },
+            ]}
+          />
+          <div className="tv-card__body">
+            <div className="relative">
+              <EChartTel enVivo option={lineas} height={GRAFICOS.alto} />
+              <div className="tv-chart__title" style={{ top: GRAFICOS.combustible.titulo }}>
+                Combustible (%) <span>{t.combustiblePct === undefined ? '—' : `${fmt(t.combustiblePct)} %`}</span>
+              </div>
+              <div className="tv-chart__title" style={{ top: GRAFICOS.velocidad.titulo }}>
+                Velocidad (km/h) <span>{u.velocidad} km/h</span>
+              </div>
+              <div className="tv-chart__title" style={{ top: GRAFICOS.rpm.titulo }}>
+                RPM del motor <span>{t.rpm === undefined ? '—' : `${fmt(t.rpm)} rpm`}</span>
+              </div>
+              {!listo && (
+                <div className="absolute inset-0 flex items-center justify-center gap-2 bg-[var(--bg-surface)] text-[13px] text-[var(--ink-muted)] opacity-90">
+                  {status === 'error' ? (
+                    'No se pudo cargar el historial'
+                  ) : (
+                    <>
+                      <Loader2 className="tv-icon animate-spin text-[var(--primary)]" /> Cargando las últimas 24 horas…
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 min-[1400px]:grid-cols-1">
+          <TarjetaDatos titulo="Datos del vehículo" datos={vehiculo} />
+          <TarjetaDatos titulo="Equipo GPS" datos={equipo} />
         </div>
       </div>
     </div>

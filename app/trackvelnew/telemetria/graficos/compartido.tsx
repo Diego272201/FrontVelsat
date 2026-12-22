@@ -75,7 +75,8 @@ export function useUnidadesTelemetria(baseUrl: string, username: string) {
 export interface ChartCardProps {
   title: string;
   subtitle?: string;
-  icon: React.ReactNode;
+  /** Las tarjetas ya no llevan ícono en el título; se conserva para no cambiar las secciones que lo pasan */
+  icon?: React.ReactNode;
   status: Status;
   empty: boolean;
   emptyText?: string;
@@ -90,7 +91,6 @@ export interface ChartCardProps {
 export function ChartCard({
   title,
   subtitle,
-  icon,
   status,
   empty,
   emptyText,
@@ -102,24 +102,19 @@ export function ChartCard({
 }: ChartCardProps) {
   const alto = { height: placeholderHeight };
   return (
-    <section className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-slate-100 px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#113EB9]/10 text-[#113EB9]">
-            {icon}
-          </span>
-          <div className="flex flex-col">
-            <h2 className="text-[13.5px] font-bold uppercase tracking-wide text-slate-900">{title}</h2>
-            {subtitle && <span className="text-[11px] leading-tight text-slate-500">{subtitle}</span>}
-          </div>
+    <section className="tv-card flex min-w-0 flex-col overflow-hidden">
+      <div className="tv-card__head flex-wrap !items-center">
+        <div>
+          <h3 className="tv-card__title">{title}</h3>
+          {subtitle && <p className="tv-card__sub">{subtitle}</p>}
         </div>
 
         {status === 'ready' && stats && (
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
             {stats.map(([label, value, tone]) => (
               <div key={label} className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
-                <span className={`text-[13px] font-semibold tabular-nums text-slate-800 ${tone ?? ''}`}>{value}</span>
+                <span className="text-[12px] leading-4 text-[var(--ink-muted)]">{label}</span>
+                <span className={`tv-num text-[14px] font-semibold leading-5 text-[var(--ink)] ${tone ?? ''}`}>{value}</span>
               </div>
             ))}
           </div>
@@ -130,19 +125,19 @@ export function ChartCard({
 
       <div className="relative px-2 pb-2 pt-1">
         {status === 'loading' && (
-          <div className="flex items-center justify-center gap-2 text-[13px] text-slate-500" style={alto}>
-            <Loader2 size={18} className="animate-spin text-[#113EB9]" />
+          <div className="flex items-center justify-center gap-2 text-[13px] text-[var(--ink-muted)]" style={alto}>
+            <Loader2 size={18} className="animate-spin text-[var(--primary)]" />
             Cargando…
           </div>
         )}
         {status === 'error' && (
-          <div className="flex flex-col items-center justify-center gap-1 text-center text-[13px] text-red-600" style={alto}>
+          <div className="flex flex-col items-center justify-center gap-1 text-center text-[13px] text-[var(--danger)]" style={alto}>
             <AlertCircle size={22} />
             {errorText ?? 'No se pudo cargar este reporte'}
           </div>
         )}
         {status === 'ready' && empty && (
-          <div className="flex items-center justify-center text-[13px] text-slate-400" style={alto}>
+          <div className="flex items-center justify-center text-[13px] text-[var(--ink-subtle)]" style={alto}>
             {emptyText ?? 'Sin registros en este rango'}
           </div>
         )}
@@ -154,10 +149,8 @@ export function ChartCard({
 
 export function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex h-8 items-stretch overflow-hidden rounded-md border border-slate-200 bg-white">
-      <span className="flex items-center border-r border-slate-200 bg-slate-100 px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-        {label}
-      </span>
+    <div className="flex h-[34px] items-stretch overflow-hidden rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] focus-within:border-[var(--primary)]">
+      <span className="flex items-center border-r border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 text-[12px] font-medium text-[var(--ink-muted)]">{label}</span>
       {children}
     </div>
   );

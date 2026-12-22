@@ -20,12 +20,12 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={`flex min-w-0 flex-col rounded-lg border border-slate-200 bg-white shadow-sm ${className}`}>
+    <section className={`tv-card flex min-w-0 flex-col ${className}`}>
       {(title || right) && (
-        <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5">
+        <header className="tv-card__head flex-wrap !items-center">
           <div className="min-w-0">
-            {title && <h3 className="truncate text-[13px] font-bold text-slate-800">{title}</h3>}
-            {subtitle && <p className="truncate text-[11.5px] text-slate-500">{subtitle}</p>}
+            {title && <h3 className="tv-card__title">{title}</h3>}
+            {subtitle && <p className="tv-card__sub">{subtitle}</p>}
           </div>
           {right && <div className="flex flex-shrink-0 items-center gap-2">{right}</div>}
         </header>
@@ -43,7 +43,6 @@ export function KpiCard({
   hint,
   trend,
   trendGoodWhenUp = true,
-  accent = '#113EB9',
 }: {
   icon: LucideIcon;
   label: string;
@@ -52,84 +51,67 @@ export function KpiCard({
   hint?: React.ReactNode;
   trend?: number;
   trendGoodWhenUp?: boolean;
+  /** Ya no se usa: el color se reserva para estados y series */
   accent?: string;
 }) {
   const good = trend === undefined ? null : trendGoodWhenUp ? trend >= 0 : trend <= 0;
   return (
-    <div className="flex min-w-0 items-start gap-3 rounded-lg border border-slate-200 bg-white p-3.5 shadow-sm">
-      <div
-        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md"
-        style={{ backgroundColor: `${accent}14`, color: accent }}
-      >
-        <Icon size={18} strokeWidth={2} />
+    <div className="tv-card flex min-w-0 flex-col px-4 py-3">
+      <div className="flex items-center justify-between gap-2 text-[12px] leading-4 text-[var(--ink-muted)]">
+        <span className="truncate">{label}</span>
+        <Icon className="tv-icon text-[var(--ink-subtle)]" />
       </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
-        <p className="mt-0.5 flex items-baseline gap-1 text-[21px] font-bold leading-tight text-slate-900 tabular-nums">
-          {value}
-          {unit && <span className="text-[12px] font-semibold text-slate-500">{unit}</span>}
-        </p>
-        <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-slate-500">
-          {trend !== undefined && (
-            <span className={`flex items-center gap-0.5 font-semibold ${good ? 'text-emerald-600' : 'text-red-600'}`}>
-              {trend >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
-              {trend > 0 ? '+' : ''}
-              {trend}%
-            </span>
-          )}
-          {hint && <span className="truncate">{hint}</span>}
-        </div>
+      <p className="tv-num mt-1 text-[24px] font-semibold leading-8 text-[var(--ink)]">
+        {value}
+        {unit && <small className="ml-1 text-[12px] font-normal text-[var(--ink-subtle)]">{unit}</small>}
+      </p>
+      <div className="flex items-center gap-1.5 text-[12px] leading-4 text-[var(--ink-subtle)]">
+        {trend !== undefined && (
+          <span className={`tv-num flex items-center gap-1 font-medium ${good ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
+            {trend >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+            {trend > 0 ? '+' : ''}
+            {trend}%
+          </span>
+        )}
+        {hint && <span className="truncate">{hint}</span>}
       </div>
     </div>
   );
 }
 
-const ESTADO_STYLE: Record<EstadoUnidad, string> = {
-  'En marcha': 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  Ralentí: 'bg-amber-50 text-amber-700 ring-amber-200',
-  Apagado: 'bg-slate-100 text-slate-600 ring-slate-200',
-  'Sin señal': 'bg-red-50 text-red-700 ring-red-200',
-};
-
-const ESTADO_DOT: Record<EstadoUnidad, string> = {
-  'En marcha': 'bg-emerald-500',
-  Ralentí: 'bg-amber-500',
-  Apagado: 'bg-slate-400',
-  'Sin señal': 'bg-red-500',
+/** Badge neutro y de contorno: el color va solo en el punto */
+const ESTADO: Record<EstadoUnidad, { clase: string; texto: string }> = {
+  'En marcha': { clase: 'tv-badge--moving', texto: 'En marcha' },
+  Ralentí: { clase: 'tv-badge--idle', texto: 'Ralentí' },
+  Apagado: { clase: 'tv-badge--stopped', texto: 'Detenida' },
+  'Sin señal': { clase: 'tv-badge--offline', texto: 'Sin señal' },
 };
 
 export function EstadoBadge({ estado }: { estado: EstadoUnidad }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${ESTADO_STYLE[estado]}`}
-    >
-      <span className={`h-1.5 w-1.5 rounded-full ${ESTADO_DOT[estado]}`} />
-      {estado}
-    </span>
-  );
+  return <span className={`tv-badge ${ESTADO[estado].clase}`}>{ESTADO[estado].texto}</span>;
 }
 
 export function fuelColor(pct: number) {
-  if (pct < 20) return '#dc2626';
-  if (pct < 35) return '#f59e0b';
-  return '#10b981';
+  if (pct < 20) return '#C2312F';
+  if (pct < 35) return '#A14A07';
+  return '#0E7A54';
 }
 
 export function FuelBar({ pct, width = 70 }: { pct: number; width?: number }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" style={{ width }}>
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: fuelColor(pct) }} />
+      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]" style={{ width }}>
+        <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%` }} />
       </div>
-      <span className="text-[12px] font-semibold tabular-nums text-slate-700">{Math.round(pct)}%</span>
+      <span className="text-[12px] font-semibold tv-num text-[var(--ink)]">{Math.round(pct)}%</span>
     </div>
   );
 }
 
 export function tempClass(t: number) {
-  if (t >= 100) return 'text-red-600';
-  if (t >= 95) return 'text-amber-600';
-  return 'text-slate-700';
+  if (t >= 100) return 'text-[var(--danger)]';
+  if (t >= 95) return 'text-[var(--warning)]';
+  return 'text-[var(--ink)]';
 }
 
 export const nf = (n: number, dec = 0) =>

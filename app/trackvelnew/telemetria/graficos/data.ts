@@ -199,6 +199,8 @@ export interface FuelPoint extends SpeedPoint {
   level: number | null;
   /** Litros consumidos desde el inicio del rango (contador del motor) */
   consumedL: number;
+  /** Contador total de litros del motor en ese momento (io83) */
+  counterL: number | null;
   rpm: number;
 }
 
@@ -291,6 +293,7 @@ export async function fetchFuel(
       rpm: Number(r.rpm) || 0,
       level: numOrNull(r.nivelTanquePct),
       consumedL: Number(r.litrosAcumulados) || 0,
+      counterL: numOrNull(r.contadorLitros),
     }))
     .filter((p) => Number.isFinite(p.t))
     .sort(byTime);

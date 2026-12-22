@@ -110,11 +110,11 @@ export function sumar(viajes: Viaje[]): TotalesViajes {
 /* Formatos (como en la guía / Frotcom)                                */
 /* ------------------------------------------------------------------ */
 
-/** 334918.2 → "334.918,2"; separador de miles con punto y decimales con coma */
+/** 334918.2 → "334,918.2": miles con coma y decimales con punto, igual que en todo el módulo */
 export function numero(n: number, decimales = 1): string {
   const [ent, dec] = Math.abs(n).toFixed(decimales).split('.');
-  const miles = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  const txt = dec && Number(dec) !== 0 ? `${miles},${dec.replace(/0+$/, '')}` : miles;
+  const miles = ent.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const txt = dec && Number(dec) !== 0 ? `${miles}.${dec.replace(/0+$/, '')}` : miles;
   return n < 0 ? `-${txt}` : txt;
 }
 

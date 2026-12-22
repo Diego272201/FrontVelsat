@@ -230,10 +230,10 @@ export const PUNTAJE_FLOTA_SEMANAL = [
 ];
 
 export function colorPuntaje(p: number) {
-  if (p >= 85) return { text: 'text-emerald-700', bg: 'bg-emerald-50', ring: 'ring-emerald-200', hex: '#059669', label: 'Excelente' };
-  if (p >= 70) return { text: 'text-blue-700', bg: 'bg-blue-50', ring: 'ring-blue-200', hex: '#2563eb', label: 'Bueno' };
-  if (p >= 55) return { text: 'text-amber-700', bg: 'bg-amber-50', ring: 'ring-amber-200', hex: '#d97706', label: 'Regular' };
-  return { text: 'text-red-700', bg: 'bg-red-50', ring: 'ring-red-200', hex: '#dc2626', label: 'Riesgoso' };
+  if (p >= 85) return { text: 'text-[var(--success)]', bg: 'bg-[var(--success-subtle)]', ring: 'ring-[var(--success-subtle)]', hex: '#0E7A54', label: 'Excelente' };
+  if (p >= 70) return { text: 'text-[var(--primary)]', bg: 'bg-[var(--primary-subtle)]', ring: 'ring-[var(--primary-subtle)]', hex: '#1F4FD1', label: 'Bueno' };
+  if (p >= 55) return { text: 'text-[var(--warning)]', bg: 'bg-[var(--warning-subtle)]', ring: 'ring-[var(--warning-subtle)]', hex: '#A14A07', label: 'Regular' };
+  return { text: 'text-[var(--danger)]', bg: 'bg-[var(--danger-subtle)]', ring: 'ring-[var(--danger-subtle)]', hex: '#C2312F', label: 'Riesgoso' };
 }
 
 /* ------------------------------------------------------------------ */

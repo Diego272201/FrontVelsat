@@ -1,0 +1,69 @@
+/* Trackvel Telemetría — generado desde tokens.json */
+:root, [data-theme="light"] {
+  --bg-canvas: #f4f6f9;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef1f5;
+  --border: #dde3ea;
+  --border-strong: #c3ccd8;
+  --ink: #0f1b2d;
+  --ink-muted: #4a5a70;
+  --ink-subtle: #5f6e84;
+  --nav-bg: #0a2a5e;
+  --nav-ink: #ffffff;
+  --nav-ink-muted: #a9bad6;
+  --brand-navy: #0a2a5e;
+  --primary: #1f4fd1;
+  --primary-hover: #1a42b0;
+  --primary-subtle: #e8eefc;
+  --on-primary: #ffffff;
+  --accent: #f26b1d;
+  --accent-subtle: #fff1e8;
+  --teal: #0f8b8d;
+  --success: #0e7a54;
+  --success-subtle: #e3f5ee;
+  --warning: #a14a07;
+  --warning-subtle: #fef3e2;
+  --danger: #c2312f;
+  --danger-subtle: #fce8e8;
+  --shadow-card: 0 1px 2px rgba(15,27,45,0.06);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0b1220;
+  --bg-surface: #111a2b;
+  --bg-subtle: #18233a;
+  --border: #26324a;
+  --border-strong: #34425e;
+  --ink: #e8edf5;
+  --ink-muted: #a3b1c6;
+  --ink-subtle: #8796ad;
+  --nav-bg: #0e1a30;
+  --nav-ink: #e8edf5;
+  --nav-ink-muted: #8796ad;
+  --brand-navy: #1e3a6e;
+  --primary: #5b8cff;
+  --primary-hover: #7aa2ff;
+  --primary-subtle: #1a2a4f;
+  --on-primary: #0b1220;
+  --accent: #ff8a45;
+  --accent-subtle: #3a2212;
+  --teal: #3cc7c9;
+  --success: #34c38f;
+  --success-subtle: #10352a;
+  --warning: #f5b54a;
+  --warning-subtle: #3a2a10;
+  --danger: #f47067;
+  --danger-subtle: #3f1a1c;
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.4);
+}

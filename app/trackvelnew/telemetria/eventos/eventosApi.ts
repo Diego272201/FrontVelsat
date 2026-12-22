@@ -20,9 +20,9 @@ import {
 export type Categoria = 'conduccion' | 'operacion' | 'equipo';
 
 export const CATEGORIAS: { id: Categoria; label: string; color: string; desc: string }[] = [
-  { id: 'conduccion', label: 'Conducción', color: '#FB7B0F', desc: 'Frenadas, aceleraciones, giros y excesos de velocidad' },
-  { id: 'operacion', label: 'Operación', color: '#113EB9', desc: 'Encendidos, apagados, arranques y paradas' },
-  { id: 'equipo', label: 'Equipo y otros', color: '#64748b', desc: 'Conexión del GPS, alarmas del equipo, geocercas y demás' },
+  { id: 'conduccion', label: 'Conducción', color: '#A14A07', desc: 'Frenadas, aceleraciones, giros y excesos de velocidad' },
+  { id: 'operacion', label: 'Operación', color: '#1F4FD1', desc: 'Encendidos, apagados, arranques y paradas' },
+  { id: 'equipo', label: 'Equipo y otros', color: '#5F6E84', desc: 'Conexión del GPS, alarmas del equipo, geocercas y demás' },
 ];
 
 export const COLOR_CATEGORIA: Record<Categoria, string> = Object.fromEntries(CATEGORIAS.map((c) => [c.id, c.color])) as Record<
@@ -118,7 +118,7 @@ export interface EventoUnidad {
 }
 
 export interface PosicionEvento {
-  velocidadKmh: number;
+  velocidadKmh: number | null;
   direccion: string | null;
   lat: number;
   lng: number;
@@ -166,7 +166,7 @@ export function detalleEvento(e: EventoUnidad, pos?: PosicionEvento, geocercas?:
   const out: string[] = [];
   if (e.clave === 'overspeed' && e.velocidadKmh !== null) {
     out.push(`${Math.round(e.velocidadKmh)} km/h${e.limiteKmh ? ` (límite ${Math.round(e.limiteKmh)} km/h)` : ''}`);
-  } else if (pos) {
+  } else if (pos && pos.velocidadKmh !== null) {
     out.push(`${Math.round(pos.velocidadKmh)} km/h`);
   }
   if (e.geofenceId && geocercas?.get(e.geofenceId)) out.push(`Geocerca: ${geocercas.get(e.geofenceId)}`);
@@ -269,39 +269,43 @@ export async function obtenerEventos(traccarUrl: string, placa: string, desde: s
     .sort((a, b) => a.t - b.t);
 }
 
-/**
- * Velocidad y dirección de cada evento (GET /api/positions?id=…). Traccar depura las posiciones
- * a los 4 días, y si un lote tiene una sola posición depurada responde 400 a todo el lote:
- * por eso solo se piden las recientes, en lotes, y un lote fallido no afecta a los demás.
- */
-export const DIAS_CON_POSICION = 4;
-const LOTE = 80;
+/** Máximo de eventos por petición del endpoint */
+const LOTE_POSICIONES = 2000;
 
-export async function obtenerPosiciones(traccarUrl: string, eventos: EventoUnidad[]): Promise<Map<number, PosicionEvento>> {
-  const limite = Date.now() - (DIAS_CON_POSICION - 0.05) * 86400000;
-  const ids = [...new Set(eventos.filter((e) => e.positionId && e.t >= limite).map((e) => e.positionId))];
+/**
+ * Velocidad, dirección y coordenadas de cada evento, de cualquier fecha (hasta ~6 meses):
+ * POST /api/telemetria/posiciones-eventos de la API interna, que busca el registro de la unidad
+ * más cercano a la hora del evento (±60 s). No se usa /api/positions de Traccar porque borra
+ * las posiciones a los 4 días.
+ * Devuelve las posiciones por id de evento; los que no tienen registro cercano no aparecen.
+ */
+export async function obtenerPosiciones(baseUrl: string, codusuario: string, placa: string, eventos: EventoUnidad[]): Promise<Map<number, PosicionEvento>> {
   const out = new Map<number, PosicionEvento>();
-  const lotes: number[][] = [];
-  for (let i = 0; i < ids.length; i += LOTE) lotes.push(ids.slice(i, i + LOTE));
+  const lotes: EventoUnidad[][] = [];
+  for (let i = 0; i < eventos.length; i += LOTE_POSICIONES) lotes.push(eventos.slice(i, i + LOTE_POSICIONES));
 
   await Promise.all(
     lotes.map(async (lote) => {
-      try {
-        const { data } = await axios.get(`${cleanTraccarUrl(traccarUrl)}/positions?${lote.map((id) => `id=${id}`).join('&')}`, {
-          headers: { Authorization: auth(), Accept: 'application/json' },
-          timeout: 20000,
+      const { data } = await axios.post(
+        `${baseUrl.replace(/\/+$/, '')}/api/telemetria/posiciones-eventos`,
+        {
+          codusuario,
+          placa,
+          eventos: lote.map((e) => ({ positionId: e.positionId || null, hora: new Date(e.t).toISOString() })),
+        },
+        { timeout: 60000 },
+      );
+      // Responde un elemento por evento, en el mismo orden
+      (Array.isArray(data) ? data : []).forEach((p, i) => {
+        const e = lote[i];
+        if (!e || typeof p?.latitud !== 'number' || typeof p?.longitud !== 'number') return;
+        out.set(e.id, {
+          velocidadKmh: typeof p.velocidadKmh === 'number' ? p.velocidadKmh : null,
+          direccion: p.direccion ? String(p.direccion) : null,
+          lat: p.latitud,
+          lng: p.longitud,
         });
-        for (const p of Array.isArray(data) ? data : []) {
-          out.set(Number(p.id), {
-            velocidadKmh: nudosAKmh(p.speed) ?? 0,
-            direccion: p.address ? String(p.address) : null,
-            lat: Number(p.latitude),
-            lng: Number(p.longitude),
-          });
-        }
-      } catch {
-        /* lote con posiciones depuradas: esos eventos quedan sin dirección */
-      }
+      });
     }),
   );
   return out;

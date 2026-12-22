@@ -1,0 +1,121 @@
+'use client';
+import React from 'react';
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  BatteryLow,
+  Bell,
+  Car,
+  ChevronsDown,
+  ChevronsUp,
+  CircleHelp,
+  CircleStop,
+  Coffee,
+  CornerUpRight,
+  DoorOpen,
+  Droplets,
+  Fuel,
+  Gauge,
+  Hexagon,
+  Image,
+  LogIn,
+  LogOut,
+  Moon,
+  Move,
+  Navigation,
+  Power,
+  PowerOff,
+  RadioTower,
+  Radar,
+  SatelliteDish,
+  SendHorizontal,
+  ShieldAlert,
+  Siren,
+  SquareParking,
+  Terminal,
+  Thermometer,
+  Timer,
+  Truck,
+  Unplug,
+  UserRoundCog,
+  UserX,
+  Vibrate,
+  Wifi,
+  WifiOff,
+  Wrench,
+  Zap,
+  ZapOff,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react';
+
+/**
+ * Ícono de cada tipo de evento (la `clave` de EventoUnidad). Todos del mismo color:
+ * el dibujo dice qué pasó. Frenada, aceleración, giro y exceso usan el mismo dibujo que el mapa
+ * de Conducción eficiente.
+ */
+const ICONOS: Record<string, LucideIcon> = {
+  // Conducción
+  hardBraking: ChevronsDown,
+  hardAcceleration: ChevronsUp,
+  hardCornering: CornerUpRight,
+  overspeed: Gauge,
+  // Operación
+  ignitionOn: Power,
+  ignitionOff: PowerOff,
+  deviceMoving: Navigation,
+  deviceStopped: CircleStop,
+  // Equipo
+  deviceOnline: Wifi,
+  deviceOffline: WifiOff,
+  deviceUnknown: CircleHelp,
+  deviceInactive: Moon,
+  geofenceEnter: LogIn,
+  geofenceExit: LogOut,
+  deviceFuelDrop: Fuel,
+  deviceFuelIncrease: Fuel,
+  maintenance: Wrench,
+  driverChanged: UserRoundCog,
+  media: Image,
+  commandResult: Terminal,
+  queuedCommandSent: SendHorizontal,
+  unaccompaniedMotion: UserX,
+  proximityEnter: Radar,
+  proximityExit: Radar,
+  // Alarmas del equipo
+  'alarm:sos': Siren,
+  'alarm:powerCut': ZapOff,
+  'alarm:powerRestored': Zap,
+  'alarm:powerOff': PowerOff,
+  'alarm:powerOn': Power,
+  'alarm:lowPower': BatteryLow,
+  'alarm:lowBattery': BatteryLow,
+  'alarm:tampering': ShieldAlert,
+  'alarm:removing': Unplug,
+  'alarm:accident': TriangleAlert,
+  'alarm:jamming': RadioTower,
+  'alarm:gpsAntennaCut': SatelliteDish,
+  'alarm:vibration': Vibrate,
+  'alarm:movement': Move,
+  'alarm:idle': Timer,
+  'alarm:fatigueDriving': Coffee,
+  'alarm:door': DoorOpen,
+  'alarm:fallDown': ArrowDownToLine,
+  'alarm:parking': SquareParking,
+  'alarm:temperature': Thermometer,
+  'alarm:geofence': Hexagon,
+  'alarm:geofenceEnter': LogIn,
+  'alarm:geofenceExit': LogOut,
+  'alarm:fuelLeak': Droplets,
+  'alarm:fuelTheft': Fuel,
+  'alarm:bonnet': Car,
+  'alarm:laneChange': ArrowLeftRight,
+  'alarm:tow': Truck,
+};
+
+export const iconoDe = (clave: string): LucideIcon => ICONOS[clave] ?? Bell;
+
+export default function IconoEvento({ clave, size = 15 }: { clave: string; size?: number }) {
+  const Icono = iconoDe(clave);
+  return <Icono size={size} strokeWidth={1.5} className="flex-shrink-0 text-[var(--primary)]" aria-hidden />;
+}

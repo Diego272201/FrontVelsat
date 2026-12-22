@@ -26,7 +26,7 @@ const REPORTES: ReporteDef[] = [
     titulo: 'Consumo de combustible',
     descripcion: 'Litros, km recorridos y rendimiento por unidad y día.',
     icon: Fuel,
-    color: '#FB7B0F',
+    color: '#F26B1D',
     columnas: ['Placa', 'Km', 'Litros', 'km/L', 'Nivel final'],
     filas: () => FLOTA_TELEMETRIA.map((u) => [u.placa, nf(u.kmHoy), nf(u.consumoHoyL), u.rendimiento, `${Math.round(u.combustiblePct)}%`]),
   },
@@ -35,7 +35,7 @@ const REPORTES: ReporteDef[] = [
     titulo: 'Ralentí',
     descripcion: 'Tiempo con motor encendido y vehículo detenido, y litros desperdiciados.',
     icon: Timer,
-    color: '#64748b',
+    color: '#5F6E84',
     columnas: ['Placa', 'Conductor', 'Ralentí', 'Litros estimados'],
     filas: () => FLOTA_TELEMETRIA.map((u) => [u.placa, u.conductor, `${u.ralentiMin} min`, nf((u.ralentiMin / 60) * 2.6, 1)]),
   },
@@ -44,7 +44,7 @@ const REPORTES: ReporteDef[] = [
     titulo: 'Puntaje de conductores',
     descripcion: 'Ranking semanal con el desglose de eventos de conducción.',
     icon: Trophy,
-    color: '#059669',
+    color: '#0E7A54',
     columnas: ['Conductor', 'Placa', 'Puntaje', 'Km', 'Eventos'],
     filas: () =>
       PUNTAJE_CONDUCTORES.map((c) => [
@@ -60,7 +60,7 @@ const REPORTES: ReporteDef[] = [
     titulo: 'Eventos de conducción',
     descripcion: 'Frenadas, aceleraciones y giros bruscos, excesos de velocidad y RPM.',
     icon: Gauge,
-    color: '#7c3aed',
+    color: '#4A5A70',
     columnas: ['Fecha', 'Placa', 'Conductor', 'Evento', 'Valor'],
     filas: () => EVENTOS_CONDUCCION.slice(0, 25).map((e) => [e.fecha, e.placa, e.conductor, e.tipo, e.valor]),
   },
@@ -69,7 +69,7 @@ const REPORTES: ReporteDef[] = [
     titulo: 'Fallas del motor (DTC)',
     descripcion: 'Códigos de diagnóstico reportados por la ECU.',
     icon: TriangleAlert,
-    color: '#dc2626',
+    color: '#C2312F',
     columnas: ['Placa', 'Código', 'Descripción', 'Severidad', 'Estado'],
     filas: () => FALLAS_DTC.map((f) => [f.placa, f.codigo, f.descripcion, f.severidad, f.estado]),
   },
@@ -78,7 +78,7 @@ const REPORTES: ReporteDef[] = [
     titulo: 'Horas de motor y odómetro',
     descripcion: 'Horas de motor y kilometraje real leídos del tablero.',
     icon: Clock,
-    color: '#113EB9',
+    color: '#1F4FD1',
     columnas: ['Placa', 'Modelo', 'Horas motor', 'Odómetro'],
     filas: () => FLOTA_TELEMETRIA.map((u) => [u.placa, u.modelo, `${nf(u.horasMotor)} h`, `${nf(u.odometro)} km`]),
   },
@@ -101,8 +101,8 @@ export default function Reportes() {
     : [];
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {REPORTES.map((r) => {
           const activo = sel.id === r.id;
           return (
@@ -112,16 +112,14 @@ export default function Reportes() {
                 setSel(r);
                 setGenerado(false);
               }}
-              className={`flex items-start gap-3 rounded-lg border bg-white p-3.5 text-left shadow-sm transition-all ${
-                activo ? 'border-[#113EB9] ring-1 ring-[#113EB9]' : 'border-slate-200 hover:border-slate-300'
+              className={`flex items-start gap-3 rounded-lg border bg-[var(--bg-surface)] p-3.5 text-left shadow-[var(--shadow-card)] transition-all ${
+                activo ? 'border-[var(--primary)] !bg-[var(--primary-subtle)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]'
               }`}
             >
-              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md" style={{ backgroundColor: `${r.color}14`, color: r.color }}>
-                <r.icon size={18} />
-              </div>
+              <r.icon className={`tv-icon mt-0.5 ${activo ? 'text-[var(--primary)]' : 'text-[var(--ink-subtle)]'}`} />
               <div>
-                <p className="text-[13px] font-bold text-slate-800">{r.titulo}</p>
-                <p className="text-[11.5px] leading-snug text-slate-500">{r.descripcion}</p>
+                <p className="text-[13px] font-semibold text-[var(--ink)]">{r.titulo}</p>
+                <p className="text-[12px] leading-snug text-[var(--ink-muted)]">{r.descripcion}</p>
               </div>
             </button>
           );
@@ -131,11 +129,11 @@ export default function Reportes() {
       <Panel title={`Reporte: ${sel.titulo}`} subtitle="Elige los filtros y genera la vista previa">
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Unidad</span>
+            <span className="text-[12px] font-medium text-[var(--ink-muted)]">Unidad</span>
             <select
               value={unidad}
               onChange={(e) => setUnidad(e.target.value)}
-              className="h-8 w-44 rounded-md border border-slate-200 bg-white px-2 text-[12.5px] outline-none focus:border-[#113EB9]"
+              className="h-8 w-44 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 text-[13px] outline-none focus:border-[var(--primary)]"
             >
               <option value="todas">Todas las unidades</option>
               {FLOTA_TELEMETRIA.map((u) => (
@@ -146,58 +144,58 @@ export default function Reportes() {
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Desde</span>
-            <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-8 rounded-md border border-slate-200 px-2 text-[12.5px] outline-none focus:border-[#113EB9]" />
+            <span className="text-[12px] font-medium text-[var(--ink-muted)]">Desde</span>
+            <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-8 rounded-md border border-[var(--border)] px-2 text-[13px] outline-none focus:border-[var(--primary)]" />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Hasta</span>
-            <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-8 rounded-md border border-slate-200 px-2 text-[12.5px] outline-none focus:border-[#113EB9]" />
+            <span className="text-[12px] font-medium text-[var(--ink-muted)]">Hasta</span>
+            <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-8 rounded-md border border-[var(--border)] px-2 text-[13px] outline-none focus:border-[var(--primary)]" />
           </label>
           <button
             onClick={() => setGenerado(true)}
-            className="flex h-8 items-center gap-1.5 rounded-md bg-[#FB7B0F] px-4 text-[12.5px] font-semibold text-white shadow-sm hover:bg-[#e56d09]"
+            className="tv-btn tv-btn--primary"
           >
             <FileText size={14} /> Generar
           </button>
           <button
             disabled
             title="Disponible cuando el backend envíe los datos reales de telemetría"
-            className="flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 text-[12.5px] font-semibold text-slate-400"
+            className="flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 text-[13px] font-semibold text-[var(--ink-subtle)]"
           >
             <Download size={14} /> Excel
           </button>
           <button
             disabled
             title="Disponible cuando el backend envíe los datos reales de telemetría"
-            className="flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 text-[12.5px] font-semibold text-slate-400"
+            className="flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 text-[13px] font-semibold text-[var(--ink-subtle)]"
           >
             <Download size={14} /> PDF
           </button>
         </div>
 
-        <div className="mt-4 overflow-auto rounded-md border border-slate-200">
+        <div className="mt-4 overflow-auto rounded-md border border-[var(--border)]">
           {!generado ? (
-            <p className="px-4 py-10 text-center text-[12.5px] text-slate-400">Pulsa «Generar» para ver la vista previa del reporte.</p>
+            <p className="px-4 py-10 text-center text-[13px] text-[var(--ink-subtle)]">Pulsa «Generar» para ver la vista previa del reporte.</p>
           ) : (
-            <table className="w-full min-w-[560px] text-left text-[12.5px]">
-              <thead className="bg-slate-50 text-[10.5px] uppercase tracking-wide text-slate-500">
+            <table className="w-full min-w-[560px] text-left text-[13px]">
+              <thead className="bg-[var(--bg-subtle)] text-[12px] text-[var(--ink-muted)]">
                 <tr>
                   {sel.columnas.map((c) => (
-                    <th key={c} className="px-4 py-2 font-bold">{c}</th>
+                    <th key={c} className="px-4 py-2 font-medium">{c}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--border)]">
                 {filas.map((f, i) => (
-                  <tr key={i} className="hover:bg-slate-50">
+                  <tr key={i} className="hover:bg-[var(--bg-subtle)]">
                     {f.map((c, j) => (
-                      <td key={j} className={`px-4 py-2 tabular-nums ${j === 0 ? 'font-semibold text-slate-800' : 'text-slate-700'}`}>{c}</td>
+                      <td key={j} className={`px-4 py-2 tv-num ${j === 0 ? 'font-semibold text-[var(--ink)]' : 'text-[var(--ink)]'}`}>{c}</td>
                     ))}
                   </tr>
                 ))}
                 {filas.length === 0 && (
                   <tr>
-                    <td colSpan={sel.columnas.length} className="px-4 py-8 text-center text-slate-400">Sin datos para los filtros elegidos</td>
+                    <td colSpan={sel.columnas.length} className="px-4 py-8 text-center text-[var(--ink-subtle)]">Sin datos para los filtros elegidos</td>
                   </tr>
                 )}
               </tbody>

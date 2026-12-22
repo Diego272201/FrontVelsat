@@ -1,0 +1,219 @@
+/*
+ * Sistema de diseño Trackvel (docs/trackvel-design-system), aplicado solo dentro de Telemetría.
+ * Los tokens van en .tv-app y no en :root: tollbar.css (barra del mapa) ya usa --primary con otro color.
+ * Las fuentes IBM Plex Sans y Mono se cargan en app/layout.tsx.
+ */
+
+/* Tokens (tokens.css) */
+.tv-app {
+  --bg-canvas: #f4f6f9;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef1f5;
+  --border: #dde3ea;
+  --border-strong: #c3ccd8;
+  --ink: #0f1b2d;
+  --ink-muted: #4a5a70;
+  --ink-subtle: #5f6e84;
+  --nav-bg: #0a2a5e;
+  --nav-ink: #ffffff;
+  --nav-ink-muted: #a9bad6;
+  --brand-navy: #0a2a5e;
+  --primary: #1f4fd1;
+  --primary-hover: #1a42b0;
+  --primary-subtle: #e8eefc;
+  --on-primary: #ffffff;
+  --accent: #f26b1d;
+  --accent-subtle: #fff1e8;
+  --teal: #0f8b8d;
+  --success: #0e7a54;
+  --success-subtle: #e3f5ee;
+  --warning: #a14a07;
+  --warning-subtle: #fef3e2;
+  --danger: #c2312f;
+  --danger-subtle: #fce8e8;
+  --shadow-card: 0 1px 2px rgba(15,27,45,0.06);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
+}
+
+[data-theme="dark"] .tv-app {
+  --bg-canvas: #0b1220;
+  --bg-surface: #111a2b;
+  --bg-subtle: #18233a;
+  --border: #26324a;
+  --border-strong: #34425e;
+  --ink: #e8edf5;
+  --ink-muted: #a3b1c6;
+  --ink-subtle: #8796ad;
+  --nav-bg: #0e1a30;
+  --nav-ink: #e8edf5;
+  --nav-ink-muted: #8796ad;
+  --brand-navy: #1e3a6e;
+  --primary: #5b8cff;
+  --primary-hover: #7aa2ff;
+  --primary-subtle: #1a2a4f;
+  --on-primary: #0b1220;
+  --accent: #ff8a45;
+  --accent-subtle: #3a2212;
+  --teal: #3cc7c9;
+  --success: #34c38f;
+  --success-subtle: #10352a;
+  --warning: #f5b54a;
+  --warning-subtle: #3a2a10;
+  --danger: #f47067;
+  --danger-subtle: #3f1a1c;
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.4);
+}
+
+/* Componentes (components/bundle.css) */
+.tv, .tv * { box-sizing: border-box; }
+.tv { font-family: var(--font-sans); color: var(--ink); font-size: 14px; line-height: 20px; -webkit-font-smoothing: antialiased; }
+.tv-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tv-icon { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
+
+/* Badge — outline style: neutral text, colour only in the status dot */
+.tv-badge { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--ink); font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; }
+.tv-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-subtle); flex: none; }
+.tv-badge--moving::before { background: var(--success); }
+.tv-badge--idle::before { background: var(--warning); }
+.tv-badge--stopped::before { background: var(--ink-subtle); }
+.tv-badge--offline::before { background: var(--danger); }
+.tv-badge--plain::before { display: none; }
+
+/* Button */
+.tv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid transparent; font: 500 13px/18px var(--font-sans); cursor: pointer; white-space: nowrap; }
+.tv-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.tv-btn--primary { background: var(--primary); color: var(--on-primary); }
+.tv-btn--primary:hover { background: var(--primary-hover); }
+.tv-btn--secondary { background: var(--bg-surface); color: var(--ink); border-color: var(--border-strong); }
+.tv-btn--secondary:hover { background: var(--bg-subtle); }
+.tv-btn--ghost { background: transparent; color: var(--ink-muted); }
+.tv-btn--ghost:hover { background: var(--bg-subtle); color: var(--ink); }
+.tv-btn--sm { height: 28px; padding: 0 10px; font-size: 12px; }
+
+/* Input */
+.tv-input { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--ink-subtle); font-size: 13px; }
+.tv-input input { border: 0; outline: 0; background: transparent; font: inherit; color: var(--ink); width: 100%; }
+.tv-input input::placeholder { color: var(--ink-subtle); }
+.tv-input:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-subtle); }
+
+/* Segmented control */
+.tv-seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--bg-subtle); border-radius: var(--radius-md); }
+.tv-seg button { height: 26px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font: 500 12px/16px var(--font-sans); cursor: pointer; }
+.tv-seg button[aria-pressed="true"] { background: var(--bg-surface); color: var(--ink); box-shadow: var(--shadow-card); }
+
+/* Card */
+.tv-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.tv-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.tv-card__title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--ink); }
+.tv-card__sub { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.tv-card__body { padding: 16px; }
+
+/* KPI gauge */
+.tv-kpi { display: flex; flex-direction: column; }
+.tv-kpi__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 14px 16px 0; }
+.tv-kpi__label { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink); }
+.tv-kpi__hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--ink-subtle); }
+.tv-kpi__gauge { position: relative; width: 148px; height: 124px; margin: 8px auto 0; }
+.tv-kpi__gauge svg { width: 148px; height: 128px; display: block; }
+.tv-kpi__track { fill: none; stroke: var(--bg-subtle); stroke-width: 10; stroke-linecap: round; }
+.tv-kpi__zone { fill: none; stroke: var(--danger-subtle); stroke-width: 10; }
+.tv-kpi__bar { fill: none; stroke: var(--primary); stroke-width: 10; stroke-linecap: round; }
+.tv-kpi__bar.is-ok { stroke: var(--success); }
+.tv-kpi__bar.is-warn { stroke: var(--warning); }
+.tv-kpi__bar.is-crit { stroke: var(--danger); }
+.tv-kpi__bar.is-fuel { stroke: var(--accent); }
+.tv-kpi__value { position: absolute; left: 0; right: 0; top: 44px; text-align: center; }
+.tv-kpi__num { display: block; font: 600 30px/36px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.tv-kpi__unit { display: block; font-size: 12px; line-height: 16px; color: var(--ink-subtle); }
+.tv-kpi__scale { display: flex; justify-content: space-between; padding: 0 26px 14px; margin-top: -8px; font: 400 11px/16px var(--font-mono); color: var(--ink-subtle); }
+
+/* Data list */
+.tv-dl { margin: 0; padding: 4px 16px; }
+.tv-dl__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--border); }
+.tv-dl__row:last-child { border-bottom: 0; }
+.tv-dl dt { display: flex; align-items: center; gap: 10px; color: var(--ink-muted); font-size: 13px; }
+.tv-dl dt .tv-icon { color: var(--ink-subtle); }
+.tv-dl dd { margin: 0; font: 500 14px/20px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; }
+.tv-dl dd.is-ok { color: var(--success); }
+.tv-dl dd.is-warn { color: var(--warning); }
+.tv-dl dd.is-crit { color: var(--danger); }
+.tv-dl dd.is-text { font: 500 14px/20px var(--font-sans); }
+.tv-dl dd small { font: 400 12px/16px var(--font-sans); color: var(--ink-subtle); margin-left: 6px; }
+
+/* Unit list item */
+.tv-unit { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 12px; border-radius: var(--radius-md); border: 1px solid transparent; cursor: pointer; }
+.tv-unit:hover { background: var(--bg-subtle); }
+.tv-unit[aria-selected="true"] { background: var(--primary-subtle); border-color: var(--primary); }
+.tv-unit__plate { font: 600 14px/20px var(--font-mono); color: var(--ink); }
+.tv-unit__meta { font-size: 12px; line-height: 16px; color: var(--ink-muted); display: flex; align-items: center; gap: 6px; }
+.tv-unit__fuel { justify-self: end; display: flex; align-items: center; gap: 6px; font: 500 12px/16px var(--font-mono); color: var(--ink-muted); }
+.tv-unit__fuelbar { width: 40px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.tv-unit__fuelbar span { display: block; height: 100%; background: var(--accent); }
+
+/* Navigation */
+.tv-side { width: 232px; background: var(--bg-surface); border-right: 1px solid var(--border); padding: 12px; flex-direction: column; gap: 2px; }
+.tv-side__group { margin: 14px 8px 6px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-subtle); }
+.tv-side__group:first-child { margin-top: 4px; }
+.tv-side__item { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: var(--radius-md); color: var(--ink-muted); font-size: 13px; font-weight: 500; text-decoration: none; }
+.tv-side__item:hover { background: var(--bg-subtle); color: var(--ink); }
+.tv-side__item[aria-current="page"] { background: var(--primary-subtle); color: var(--primary); font-weight: 600; }
+
+
+/* Stat strip */
+.tv-stats { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--border); }
+.tv-stat { padding: 12px 16px; border-right: 1px solid var(--border); }
+.tv-stat:last-child { border-right: 0; }
+.tv-stat__label { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.tv-stat__value { font: 600 18px/26px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.tv-stat__value small { font: 400 12px/16px var(--font-sans); color: var(--ink-subtle); margin-left: 4px; }
+
+@media (prefers-reduced-motion: reduce) { .tv * { transition: none !important; animation: none !important; } }
+
+/* ------------------------------------------------------------------ */
+/* Ajustes para la app                                                 */
+/* ------------------------------------------------------------------ */
+
+.tv-btn { text-decoration: none; }
+
+/* Trazo de los íconos de Lucide (los que piden otro grosor lo conservan) */
+.tv-app .lucide[stroke-width="2"] { stroke-width: 1.75; }
+.tv-link:hover { color: var(--primary); }
+.tv-badge--info { color: var(--ink-muted); }
+
+/* La unidad es un botón: ocupa todo el ancho y se puede elegir con el teclado */
+.tv-unit { width: 100%; text-align: left; background: transparent; }
+.tv-unit:focus-visible, .tv-seg button:focus-visible, .tv-side__item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.tv-unit__meta { min-width: 0; }
+.tv-unit__meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* El arco se mueve suave entre un reporte y otro */
+.tv-kpi__bar { transition: stroke-dasharray .5s ease, stroke .3s ease; }
+
+/* Barra lateral: los ítems son botones */
+.tv-side { transition: width .2s; }
+.tv-side__item { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; flex: none; }
+.tv-side.is-collapsed { width: 64px; }
+.tv-side.is-collapsed .tv-side__item { justify-content: center; padding: 0; }
+
+.tv-page-title { margin: 0; font-family: var(--font-sans); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+.tv-plate { font: 600 20px/28px var(--font-mono); color: var(--ink); }
+
+/* Título y valor actual sobre cada gráfico de la tarjeta "Últimas 24 horas" */
+.tv-chart__title { position: absolute; left: 0; right: 0; display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink); pointer-events: none; }
+.tv-chart__title span { font: 400 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-subtle); }
+
+@media (max-width: 639px) {
+  .tv-stats { grid-template-columns: repeat(2, 1fr); }
+  .tv-stat:nth-child(2) { border-right: 0; }
+  .tv-stat:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
+}

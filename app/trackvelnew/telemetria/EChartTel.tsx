@@ -27,8 +27,10 @@ echarts.use([
 ]);
 
 export const FONT = "'IBM Plex Sans', 'Segoe UI', sans-serif";
-export const AXIS_TEXT = '#64748b';
-export const GRID_LINE = '#eef1f5';
+/** Cifras, placas y ejes */
+export const MONO = "'IBM Plex Mono', ui-monospace, monospace";
+export const AXIS_TEXT = '#5F6E84';
+export const GRID_LINE = '#DDE3EA';
 
 export const tooltipBase = {
   backgroundColor: '#1f2937',
@@ -40,9 +42,12 @@ export const tooltipBase = {
 export default function EChartTel({
   option,
   height,
+  enVivo = false,
 }: {
   option: echarts.EChartsCoreOption;
   height: number;
+  /** Datos que cambian solos: actualiza el gráfico sin redibujarlo desde cero */
+  enVivo?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
@@ -62,8 +67,8 @@ export default function EChartTel({
   }, []);
 
   useEffect(() => {
-    chartRef.current?.setOption(option, { notMerge: true });
-  }, [option]);
+    chartRef.current?.setOption(option, { notMerge: !enVivo });
+  }, [option, enVivo]);
 
   return <div ref={ref} style={{ width: '100%', height }} />;
 }
