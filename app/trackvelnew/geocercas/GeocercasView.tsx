@@ -248,12 +248,12 @@ interface DrawDraft {
 export default function GeocercasPage() {
   const { baseUrl } = useApi();
   const { username } = useUsername();
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
 
   // Token JWT para las APIs autenticadas de reportes
   const sessionToken = session?.user?.token;
 
-  // Resolución segura de baseUrl y accountID/username apuntando a do.velsat.pe:2083 por defecto
+  // Resolución segura de baseUrl y accountID/username según la sesión activa
   const effectiveBaseUrl = useMemo(() => {
     if (baseUrl && baseUrl.trim()) return baseUrl.trim();
     if (session?.user?.serverUrl) return session.user.serverUrl.trim();
@@ -272,7 +272,7 @@ export default function GeocercasPage() {
       const stored = localStorage.getItem('currentUser');
       if (stored && stored.trim()) return stored.trim();
     }
-    return 'movilbus';
+    return '';
   }, [session, username]);
 
   const [alertsDrawerOpen, setAlertsDrawerOpen] = useState(false);
@@ -1459,14 +1459,16 @@ export default function GeocercasPage() {
   const fetchGeocercas = useCallback(
     async (showFeedback = false) => {
       if (!effectiveBaseUrl || !effectiveUsername) {
-        setGeofences([]);
-        setHydrated(true);
+        if (sessionStatus !== 'loading') {
+          setGeofences([]);
+          setHydrated(true);
+        }
         return;
       }
 
       setLoadingGeofences(true);
       try {
-        // 1. Consultar geocercas en la BD interna (:2083)
+        // 1. Consultar geocercas de la cuenta desde el backend base (única fuente de verdad por cuenta)
         let apiGeos: ApiGeocerca[] = [];
         let apiFailed = false;
         try {
@@ -1485,98 +1487,7 @@ export default function GeocercasPage() {
           return;
         }
 
-        // 2. Respaldo y Sincronización Automática con Traccar
-        try {
-          const authHeader = getTraccarAuthHeader();
-          const targetTraccarUrl = getTraccarServerForUrl(effectiveBaseUrl);
-          const traccarGeos = await getTraccarGeofences(targetTraccarUrl, authHeader);
-
-          if (traccarGeos.length > 0) {
-            const knownGeofenceIds = new Set(
-              apiGeos.map((g) => g.geofenceID).filter(Boolean),
-            );
-            const knownNames = new Set(
-              apiGeos.map((g) => g.nombre.trim().toLowerCase()),
-            );
-
-            for (const tGeo of traccarGeos) {
-              if (
-                !knownGeofenceIds.has(tGeo.id) &&
-                !knownNames.has(tGeo.name.trim().toLowerCase())
-              ) {
-                console.log(
-                  `[Sync] Geocerca "${tGeo.name}" (ID ${tGeo.id}) hallada en Traccar pero no en BD interna. Sincronizando...`,
-                );
-
-                const isCircle = tGeo.area.toUpperCase().startsWith('CIRCLE');
-                const tipo: 'circle' | 'polygon' = isCircle ? 'circle' : 'polygon';
-
-                let coordsJson = '[]';
-                if (isCircle) {
-                  const matchCircle = tGeo.area.match(
-                    /CIRCLE\s*\(\s*([-\d.]+)\s+([-\d.]+)\s*,\s*([-\d.]+)\s*\)/i,
-                  );
-                  if (matchCircle) {
-                    coordsJson = JSON.stringify([
-                      {
-                        lat: parseFloat(matchCircle[1]),
-                        lng: parseFloat(matchCircle[2]),
-                        radius: Math.round(parseFloat(matchCircle[3])),
-                      },
-                    ]);
-                  }
-                }
-
-                try {
-                  const saved = await createGeocercaApi(effectiveBaseUrl, {
-                    accountID: effectiveUsername,
-                    geofenceID: tGeo.id,
-                    nombre: tGeo.name,
-                    descripcion: tGeo.description || '',
-                    tipo,
-                    areaWkt: tGeo.area,
-                    coordenadasJson: coordsJson,
-                    color: '#113EB9',
-                  });
-
-                  apiGeos.push({
-                    id: saved.id,
-                    accountID: effectiveUsername,
-                    geofenceID: tGeo.id,
-                    nombre: tGeo.name,
-                    descripcion: tGeo.description || '',
-                    tipo,
-                    areaWkt: tGeo.area,
-                    coordenadasJson: coordsJson,
-                    color: '#113EB9',
-                    activo: true,
-                  });
-                } catch (syncErr) {
-                  console.warn(
-                    `[Sync] No se pudo guardar en BD interna, mostrando directamente desde Traccar:`,
-                    syncErr,
-                  );
-                  apiGeos.push({
-                    id: tGeo.id,
-                    accountID: effectiveUsername,
-                    geofenceID: tGeo.id,
-                    nombre: tGeo.name,
-                    descripcion: tGeo.description || '',
-                    tipo,
-                    areaWkt: tGeo.area,
-                    coordenadasJson: coordsJson,
-                    color: '#113EB9',
-                    activo: true,
-                  });
-                }
-              }
-            }
-          }
-        } catch (traccarErr) {
-          console.warn('[Traccar] No se pudieron sincronizar geocercas desde Traccar:', traccarErr);
-        }
-
-        // 3. Mapeo RÁPIDO a modelo de vista (SIN esperar vehículos asignados)
+        // 2. Mapeo RÁPIDO a modelo de vista (SIN esperar vehículos asignados)
         const authHeader = getTraccarAuthHeader();
 
         const parsedList: Geofence[] = apiGeos.map((geo) => {
@@ -1676,7 +1587,7 @@ export default function GeocercasPage() {
         setHydrated(true);
       }
     },
-    [effectiveBaseUrl, effectiveUsername, runBackgroundSyncCheck, getCachedOrFreshTraccarDevices],
+    [effectiveBaseUrl, effectiveUsername, sessionStatus, runBackgroundSyncCheck, getCachedOrFreshTraccarDevices],
   );
 
   useEffect(() => {

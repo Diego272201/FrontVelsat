@@ -192,7 +192,7 @@ export function useMapGeofences(
 
     const loadAndRender = async () => {
       try {
-        let username = 'movilbus';
+        let username = '';
         let baseUrl = 'https://do.velsat.pe:2083';
 
         if (typeof window !== 'undefined') {
@@ -204,6 +204,11 @@ export function useMapGeofences(
           if (storedUrl && storedUrl.trim()) {
             baseUrl = storedUrl.trim();
           }
+        }
+
+        if (!username) {
+          clearOverlays();
+          return;
         }
 
         const apiGeos = await getGeocercasApi(baseUrl, username);
