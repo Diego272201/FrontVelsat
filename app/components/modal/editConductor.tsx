@@ -5,6 +5,13 @@ import { Edit, Eye, EyeOff, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { useUsername } from '@/hooks/useUsername';
 import BaseModal from '@/app/components/ui/BaseModal';
+import ServiciosCampo from '@/app/components/modal/ServiciosCampo';
+import {
+  ServicioEmpresa,
+  dniValido,
+  leerMensajeError,
+  modulosDe,
+} from '@/app/trackvelnew/gestionconductores/servicios';
 
 type FormField =
   | 'apellidos'
@@ -15,7 +22,6 @@ type FormField =
   | 'telefono'
   | 'email'
   | 'unidadasig'
-  | 'tipo'
   | 'direccion'
   | 'brevete'
   | 'catBrevete'
@@ -46,11 +52,15 @@ interface ConductorAPI {
   unidadasig: string | null;
   tipo: string | null;
   ruta?: string | null;
+  turismo?: string | null;
+  modulos?: string[];
+  modulosTexto?: string | null;
 }
 
 interface ConductorDialogProps {
   conductorData: ConductorAPI | null;
   onConductorModified?: (conductor: ConductorAPI) => void;
+  servicios?: ServicioEmpresa[];
 }
 
 const SectionLabel = ({ index, title }: { index: string; title: string }) => (
@@ -65,11 +75,13 @@ const SectionLabel = ({ index, title }: { index: string; title: string }) => (
 export default function ConductorDialogModificar({
   conductorData,
   onConductorModified,
+  servicios = [],
 }: ConductorDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const { username } = useUsername();
+  const [modulos, setModulos] = useState<string[]>([]);
 
   const [formData, setFormData] = useState<Record<FormField, string>>({
     apellidos: '',
@@ -80,7 +92,6 @@ export default function ConductorDialogModificar({
     telefono: '',
     email: '',
     unidadasig: '',
-    tipo: '',
     direccion: '',
     brevete: '',
     catBrevete: '',
@@ -102,13 +113,13 @@ export default function ConductorDialogModificar({
       telefono: '',
       email: '',
       unidadasig: '',
-      tipo: '',
       direccion: '',
       brevete: '',
       catBrevete: '',
       estBrevete: '',
       sctr: '',
     });
+    setModulos([]);
     setShowPassword(false);
   };
 
@@ -122,7 +133,6 @@ export default function ConductorDialogModificar({
       telefono: 'Teléfono',
       email: 'Email',
       unidadasig: 'Unidad Asignada',
-      tipo: 'Tipo',
       direccion: 'Dirección',
       brevete: 'Brevete',
       catBrevete: 'Categoría',
@@ -133,12 +143,24 @@ export default function ConductorDialogModificar({
   };
 
   const validateForm = () => {
-    const requiredFields: FormField[] = ['apellidos', 'login', 'clave'];
+    const requiredFields: FormField[] = ['apellidos', 'clave'];
     for (const field of requiredFields) {
       if (!formData[field] || !formData[field].trim()) {
         toast.error(`El campo ${getFieldLabel(field)} es obligatorio`);
         return false;
       }
+    }
+    if (!dniValido(formData.dni)) {
+      toast.error('El DNI es obligatorio y debe tener 8 dígitos');
+      return false;
+    }
+    if (!formData.brevete.trim()) {
+      toast.error('El brevete es obligatorio');
+      return false;
+    }
+    if (modulos.length === 0) {
+      toast.error('Marca al menos un tipo de servicio para el conductor');
+      return false;
     }
     return true;
   };
@@ -168,7 +190,9 @@ export default function ConductorDialogModificar({
         dni: formData.dni.trim(),
         email: formData.email.trim(),
         unidadasig: formData.unidadasig.trim(),
-        tipo: formData.tipo.trim(),
+        // El tipo anterior (Tdp Menores, etc.) ya no se edita aquí; se reenvía para no borrarlo.
+        tipo: conductorData.tipo || '',
+        modulos,
         // El UPDATE del backend reescribe estas columnas: se reenvían para no borrarlas.
         turno: conductorData.turno || '',
         horainicio: conductorData.horainicio || '',
@@ -178,7 +202,7 @@ export default function ConductorDialogModificar({
         catBrevete: formData.catBrevete.trim(),
         estBrevete: formData.estBrevete.trim(),
         fecValidBrevete: conductorData.fecValidBrevete || '',
-        ruta: formData.tipo.trim() === 'Rutas' ? '1' : '0',
+        ruta: modulos.includes('rutas') ? '1' : '0',
         sexo: sexoAPI,
       };
 
@@ -192,30 +216,35 @@ export default function ConductorDialogModificar({
       );
 
       if (!response.ok) {
-        const errorData = await response.text();
-        throw new Error(`Error ${response.status}: ${errorData}`);
+        throw new Error(await leerMensajeError(response));
       }
 
       await response.json();
       toast.dismiss(loadingToast);
       toast.success('Conductor modificado exitosamente');
 
+      // Mismo criterio que el backend: sin usuario, o si el usuario era el DNI anterior, queda el DNI.
+      const login = formData.login.trim();
+      const loginEsDni = !login || login === (conductorData.dni ?? '').trim();
+
       const updatedConductor: ConductorAPI = {
         ...conductorData,
         apellidos: formData.apellidos.trim(),
-        login: formData.login.trim(),
+        login: loginEsDni ? formData.dni.trim() : login,
         clave: formData.clave.trim(),
         telefono: formData.telefono.trim(),
         dni: formData.dni.trim(),
         email: formData.email.trim(),
         unidadasig: formData.unidadasig.trim(),
-        tipo: formData.tipo.trim(),
+        modulos,
+        modulosTexto: JSON.stringify(modulos),
+        turismo: modulos.includes('turismo') ? '1' : '0',
         direccion: formData.direccion.trim(),
         brevete: formData.brevete.trim(),
         catBrevete: formData.catBrevete.trim(),
         estBrevete: formData.estBrevete.trim(),
         sctr: formData.sctr.trim(),
-        ruta: formData.tipo.trim() === 'Rutas' ? '1' : '0',
+        ruta: modulos.includes('rutas') ? '1' : '0',
         sexo: sexoAPI,
       };
 
@@ -252,13 +281,13 @@ export default function ConductorDialogModificar({
       telefono: conductorData.telefono || '',
       email: conductorData.email || '',
       unidadasig: conductorData.unidadasig || '',
-      tipo: conductorData.tipo || (conductorData.ruta === '1' ? 'Rutas' : ''),
       direccion: conductorData.direccion || '',
       brevete: conductorData.brevete || '',
       catBrevete: conductorData.catBrevete || '',
       estBrevete: conductorData.estBrevete || '',
       sctr: conductorData.sctr || '',
     });
+    setModulos(modulosDe(conductorData));
 
     setIsOpen(true);
   };
@@ -316,7 +345,7 @@ export default function ConductorDialogModificar({
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <Label htmlFor="dni" className={labelClass}>
-                DNI
+                DNI <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="dni"
@@ -356,7 +385,7 @@ export default function ConductorDialogModificar({
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <Label htmlFor="login" className={labelClass}>
-                Usuario <span className="text-red-500">*</span>
+                Usuario <span className="font-normal text-gray-500">(opcional)</span>
               </Label>
               <Input
                 id="login"
@@ -365,7 +394,7 @@ export default function ConductorDialogModificar({
                 onChange={(e) => handleInputChange('login', e.target.value)}
                 disabled={loading}
                 className={inputClass}
-                placeholder="usuario.conductor"
+                placeholder="Si lo dejas vacío, será el DNI"
               />
             </div>
 
@@ -430,51 +459,32 @@ export default function ConductorDialogModificar({
           </div>
 
           {username === 'movilbus' && (
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <Label htmlFor="unidadasig" className={labelClass}>
-                  Unidad asignada
-                </Label>
-                <Input
-                  id="unidadasig"
-                  type="text"
-                  value={formData.unidadasig}
-                  onChange={(e) => handleInputChange('unidadasig', e.target.value)}
-                  disabled={loading}
-                  className={inputClass}
-                  placeholder="Placa de la unidad"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="tipo" className={labelClass}>
-                  Tipo
-                </Label>
-                <div className="relative">
-                  <select
-                    id="tipo"
-                    value={formData.tipo}
-                    onChange={(e) => handleInputChange('tipo', e.target.value)}
-                    disabled={loading}
-                    className={selectClass}
-                  >
-                    <option value="">Seleccione</option>
-                    <option value="Tdp Menores">Tdp Menores</option>
-                    <option value="Turismo">Turismo</option>
-                    <option value="Tdp Mayores">Tdp Mayores</option>
-                    <option value="Rutas">Rutas</option>
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-                </div>
-              </div>
+            <div className="space-y-1">
+              <Label htmlFor="unidadasig" className={labelClass}>
+                Unidad asignada
+              </Label>
+              <Input
+                id="unidadasig"
+                type="text"
+                value={formData.unidadasig}
+                onChange={(e) => handleInputChange('unidadasig', e.target.value)}
+                disabled={loading}
+                className={inputClass}
+                placeholder="Placa de la unidad"
+              />
             </div>
           )}
-          <SectionLabel index="04" title="Licencia y documentos" />
+
+          <SectionLabel index="04" title="Tipos de servicio en la app" />
+
+          <ServiciosCampo servicios={servicios} value={modulos} onChange={setModulos} disabled={loading} />
+
+          <SectionLabel index="05" title="Licencia y documentos" />
 
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <Label htmlFor="brevete" className={labelClass}>
-                Brevete
+                Brevete <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="brevete"

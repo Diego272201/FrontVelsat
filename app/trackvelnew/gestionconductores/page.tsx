@@ -12,9 +12,13 @@ import {
   ImagePlus,
   ImageOff,
   X,
+  Settings2,
 } from 'lucide-react';
 import ConductorDialog from '@/app/components/modal/addConductor';
 import ConductorDialogModificar from '@/app/components/modal/editConductor';
+import ServiciosEmpresaDialog from '@/app/components/modal/ServiciosEmpresaDialog';
+import { useServiciosEmpresa } from './useServiciosEmpresa';
+import { MODULOS, dniValido, etiquetaDe, modulosDe } from './servicios';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,6 +45,8 @@ interface Conductor {
   tipo: string | null;
   imagen: string | null;
   ruta: boolean;
+  dni: string;
+  modulos: string[];
 }
 
 interface ConductorAPI {
@@ -67,9 +73,13 @@ interface ConductorAPI {
   habilitado: string;
   tipo: string | null;
   ruta?: string | null;
+  turismo?: string | null;
+  modulos?: string[];
+  modulosTexto?: string | null;
 }
 
 const TODOS_KEY = '__todos__';
+const SIN_DNI_KEY = '__sindni__';
 const PAGE_SIZE = 24;
 
 const DriverAvatar = ({ src, alt }: { src: string | null; alt: string }) => {
@@ -238,6 +248,8 @@ export default function Page() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [bulkDeleting, setBulkDeleting] = useState<boolean>(false);
   const { username, isReady } = useUsername();
+  const { servicios, recargar: recargarServicios } = useServiciosEmpresa(username, isReady);
+  const [serviciosAbierto, setServiciosAbierto] = useState(false);
 
   const fetchConductores = useCallback(async () => {
     if (!isReady) return;
@@ -264,6 +276,8 @@ export default function Page() {
         tipo: conductor.tipo || null,
         imagen: conductor.imagen?.trim() || null,
         ruta: conductor.ruta === '1',
+        dni: (conductor.dni ?? '').trim(),
+        modulos: modulosDe(conductor),
       }));
 
       setConductores(transformedData);
@@ -349,6 +363,8 @@ export default function Page() {
               tipo: modifiedConductor.tipo || '',
               imagen: modifiedConductor.imagen?.trim() || null,
               ruta: modifiedConductor.ruta === '1',
+              dni: (modifiedConductor.dni ?? '').trim(),
+              modulos: modulosDe(modifiedConductor),
             }
           : conductor,
       ),
@@ -434,25 +450,31 @@ export default function Page() {
   }, [fetchConductores]);
 
   const tabs = useMemo(() => {
-    const map = new Map<string, number>();
-    conductores.forEach((c) => {
-      if (c.tipo) map.set(c.tipo, (map.get(c.tipo) || 0) + 1);
-    });
-    const tipoTabs = Array.from(map.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([tipo, count]) => ({ key: tipo, label: tipo, count }));
+    // Una pestaña por servicio (con el nombre de la empresa), más «Sin DNI» para completar los que faltan.
+    const serviciosEnUso = MODULOS.filter(
+      (m) => servicios.some((s) => s.modulo === m && s.activo) || conductores.some((c) => c.modulos.includes(m)),
+    );
+    const porServicio = serviciosEnUso.map((m) => ({
+      key: m as string,
+      label: etiquetaDe(servicios, m),
+      count: conductores.filter((c) => c.modulos.includes(m)).length,
+    }));
+    const sinDni = conductores.filter((c) => !dniValido(c.dni)).length;
 
     return [
       { key: TODOS_KEY, label: 'Todos', count: conductores.length },
-      ...tipoTabs,
+      ...porServicio,
+      ...(sinDni > 0 ? [{ key: SIN_DNI_KEY, label: 'Sin DNI', count: sinDni }] : []),
     ];
-  }, [conductores]);
+  }, [conductores, servicios]);
 
   const filteredConductores = useMemo(() => {
     const byTab =
       selectedTab === TODOS_KEY
         ? conductores
-        : conductores.filter((c) => c.tipo === selectedTab);
+        : selectedTab === SIN_DNI_KEY
+        ? conductores.filter((c) => !dniValido(c.dni))
+        : conductores.filter((c) => c.modulos.includes(selectedTab));
 
     const term = searchTerm.toLowerCase();
     if (!term) return byTab;
@@ -464,6 +486,11 @@ export default function Page() {
         c.correo.toLowerCase().includes(term),
     );
   }, [conductores, selectedTab, searchTerm]);
+
+  // Si la pestaña elegida desaparece (p. ej. ya no queda nadie sin DNI), se vuelve a «Todos».
+  useEffect(() => {
+    if (!tabs.some((t) => t.key === selectedTab)) setSelectedTab(TODOS_KEY);
+  }, [tabs, selectedTab]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -501,6 +528,13 @@ export default function Page() {
   return (
     <div className="min-h-screen bg-gray-100">
       <Toaster richColors />
+      <ServiciosEmpresaDialog
+        isOpen={serviciosAbierto}
+        onClose={() => setServiciosAbierto(false)}
+        username={username ?? ''}
+        servicios={servicios}
+        onChanged={recargarServicios}
+      />
       {viewer && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
@@ -561,7 +595,15 @@ export default function Page() {
               Exportar
             </button>
 
-            <ConductorDialog onConductorAdded={handleConductorAdded} />
+            <button
+              onClick={() => setServiciosAbierto(true)}
+              className="flex items-center gap-1.5 rounded-md px-3.5 py-2 text-[12px] font-medium text-[#fff] transition-colors hover:bg-white/10 border border-white/20"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              Tipos de servicio
+            </button>
+
+            <ConductorDialog onConductorAdded={handleConductorAdded} servicios={servicios} />
           </div>
         </div>
       </div>
@@ -685,18 +727,21 @@ export default function Page() {
                       >
                         {conductor.nombre}
                       </span>
-                      {(conductor.tipo || conductor.ruta) && (
-                        <div className="flex flex-wrap items-center justify-center gap-1">
-                          {conductor.tipo && conductor.tipo.trim().toLowerCase() !== 'rutas' && (
-                            <span className="text-[11px] font-medium text-[#113EB9]">{conductor.tipo}</span>
-                          )}
-                          {(conductor.ruta || conductor.tipo?.trim().toLowerCase() === 'rutas') && (
-                            <span className="rounded bg-blue-50 px-1.5 py-px text-[10px] font-semibold text-[#113EB9]">
-                              Rutas
-                            </span>
-                          )}
-                        </div>
-                      )}
+                      <div className="flex flex-wrap items-center justify-center gap-1">
+                        {conductor.modulos.map((m) => (
+                          <span
+                            key={m}
+                            className="rounded bg-blue-50 px-1.5 py-px text-[10px] font-semibold text-[#113EB9]"
+                          >
+                            {etiquetaDe(servicios, m)}
+                          </span>
+                        ))}
+                        {!dniValido(conductor.dni) && (
+                          <span className="rounded bg-red-50 px-1.5 py-px text-[10px] font-semibold text-red-600">
+                            Sin DNI
+                          </span>
+                        )}
+                      </div>
                       <span className="mt-1 w-full truncate text-center text-[11px] text-gray-600">
                         {conductor.telefono || <span className="text-gray-300">—</span>}
                       </span>
@@ -710,6 +755,7 @@ export default function Page() {
                             <ConductorDialogModificar
                               conductorData={getConductorData(conductor.id)}
                               onConductorModified={handleConductorModified}
+                              servicios={servicios}
                             />
 
                             <AlertDialog>

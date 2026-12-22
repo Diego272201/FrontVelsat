@@ -5,20 +5,28 @@ import { Eye, EyeOff, Plus, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { useUsername } from '@/hooks/useUsername';
 import BaseModal from '@/app/components/ui/BaseModal';
+import ServiciosCampo from '@/app/components/modal/ServiciosCampo';
+import {
+  ServicioEmpresa,
+  dniValido,
+  leerMensajeError,
+  modulosPorDefecto,
+} from '@/app/trackvelnew/gestionconductores/servicios';
 
 type FormField =
   | 'apellidos'
   | 'dni'
+  | 'brevete'
   | 'sexo'
   | 'login'
   | 'clave'
   | 'telefono'
   | 'email'
-  | 'unidadasig'
-  | 'tipo';
+  | 'unidadasig';
 
 interface ConductorDialogProps {
   onConductorAdded?: () => void;
+  servicios?: ServicioEmpresa[];
 }
 
 const SectionLabel = ({ index, title }: { index: string; title: string }) => (
@@ -32,22 +40,24 @@ const SectionLabel = ({ index, title }: { index: string; title: string }) => (
 
 export default function ConductorDialog({
   onConductorAdded,
+  servicios = [],
 }: ConductorDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const { username, isReady } = useUsername();
+  const [modulos, setModulos] = useState<string[]>(() => modulosPorDefecto(servicios));
 
   const [formData, setFormData] = useState<Record<FormField, string>>({
     apellidos: '',
     dni: '',
+    brevete: '',
     sexo: '',
     login: '',
     clave: '',
     telefono: '',
     email: '',
     unidadasig: '',
-    tipo: '',
   });
 
   const handleInputChange = (field: FormField, value: string) => {
@@ -58,14 +68,15 @@ export default function ConductorDialog({
     setFormData({
       apellidos: '',
       dni: '',
+      brevete: '',
       sexo: '',
       login: '',
       clave: '',
       telefono: '',
       email: '',
       unidadasig: '',
-      tipo: '',
     });
+    setModulos(modulosPorDefecto(servicios));
     setShowPassword(false);
   };
 
@@ -74,20 +85,20 @@ export default function ConductorDialog({
       toast.error('El campo Nombre Completo es obligatorio');
       return false;
     }
-    if (!formData.login.trim()) {
-      toast.error('El campo Usuario es obligatorio');
-      return false;
-    }
     if (!formData.clave.trim()) {
       toast.error('El campo Contraseña es obligatorio');
       return false;
     }
-    if (formData.dni.trim() && formData.dni.trim().length !== 8) {
-      toast.error('El DNI debe tener 8 dígitos');
+    if (!dniValido(formData.dni)) {
+      toast.error('El DNI es obligatorio y debe tener 8 dígitos');
       return false;
     }
-    if (formData.dni.trim() && !/^\d+$/.test(formData.dni.trim())) {
-      toast.error('El DNI solo debe contener números');
+    if (!formData.brevete.trim()) {
+      toast.error('El brevete es obligatorio');
+      return false;
+    }
+    if (modulos.length === 0) {
+      toast.error('Marca al menos un tipo de servicio para el conductor');
       return false;
     }
     if (formData.email.trim()) {
@@ -133,13 +144,14 @@ export default function ConductorDialog({
         dni: formData.dni.trim(),
         email: formData.email.trim(),
         sexo: sexoAPI,
-        brevete: '',
+        brevete: formData.brevete.trim(),
         direccion: '',
         sctr: '',
         catBrevete: '',
         estBrevete: '',
         fecValidBrevete: '',
         unidadActual: '',
+        modulos,
       };
 
       const response = await fetch(
@@ -152,8 +164,7 @@ export default function ConductorDialog({
       );
 
       if (!response.ok) {
-        const errorData = await response.text();
-        throw new Error(`Error ${response.status}: ${errorData}`);
+        throw new Error(await leerMensajeError(response));
       }
 
       toast.dismiss(loadingToast);
@@ -169,6 +180,11 @@ export default function ConductorDialog({
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleAbrir = () => {
+    setModulos(modulosPorDefecto(servicios));
+    setIsOpen(true);
   };
 
   const handleCerrar = () => {
@@ -188,7 +204,7 @@ export default function ConductorDialog({
     <div>
       <button
         type="button"
-        onClick={() => setIsOpen(true)}
+        onClick={handleAbrir}
         disabled={loading}
         className="flex items-center gap-1.5 rounded-md bg-white px-4 py-[7px] text-[12px] font-semibold text-[#113EB9] transition-colors hover:bg-blue-50 disabled:opacity-50"
       >
@@ -238,7 +254,7 @@ export default function ConductorDialog({
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label htmlFor="dni" className={labelClass}>
-                  DNI
+                  DNI <span className="text-red-500">*</span>
                 </Label>
                 <Input
                   id="dni"
@@ -254,6 +270,26 @@ export default function ConductorDialog({
                   className={inputClass}
                   placeholder="8 dígitos"
                   maxLength={8}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="brevete" className={labelClass}>
+                  Brevete <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="brevete"
+                  name="conductor-brevete"
+                  type="text"
+                  value={formData.brevete}
+                  onChange={(e) => handleInputChange('brevete', e.target.value)}
+                  disabled={loading}
+                  autoComplete="off"
+                  data-form-type="other"
+                  readOnly
+                  onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                  className={inputClass}
+                  placeholder="N.° de licencia"
                 />
               </div>
 
@@ -283,7 +319,7 @@ export default function ConductorDialog({
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label htmlFor="login" className={labelClass}>
-                  Usuario <span className="text-red-500">*</span>
+                  Usuario <span className="font-normal text-gray-500">(opcional)</span>
                 </Label>
                 <Input
                   id="login"
@@ -297,7 +333,7 @@ export default function ConductorDialog({
                   readOnly
                   onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
                   className={inputClass}
-                  placeholder="usuario.conductor"
+                  placeholder="Si lo dejas vacío, será el DNI"
                 />
               </div>
 
@@ -377,45 +413,26 @@ export default function ConductorDialog({
             </div>
 
             {username === 'movilbus' && (
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label htmlFor="unidadasig" className={labelClass}>
-                    Unidad asignada
-                  </Label>
-                  <Input
-                    id="unidadasig"
-                    type="text"
-                    value={formData.unidadasig}
-                    onChange={(e) => handleInputChange('unidadasig', e.target.value)}
-                    disabled={loading}
-                    autoComplete="off"
-                    className={inputClass}
-                    placeholder="Placa de la unidad"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="tipo" className={labelClass}>
-                    Tipo
-                  </Label>
-                  <div className="relative">
-                    <select
-                      id="tipo"
-                      value={formData.tipo}
-                      onChange={(e) => handleInputChange('tipo', e.target.value)}
-                      disabled={loading}
-                      className={selectClass}
-                    >
-                      <option value="">Seleccione</option>
-                      <option value="Tdp Menores">Tdp Menores</option>
-                      <option value="Turismo">Turismo</option>
-                      <option value="Tdp Mayores">Tdp Mayores</option>
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-                  </div>
-                </div>
+              <div className="space-y-1">
+                <Label htmlFor="unidadasig" className={labelClass}>
+                  Unidad asignada
+                </Label>
+                <Input
+                  id="unidadasig"
+                  type="text"
+                  value={formData.unidadasig}
+                  onChange={(e) => handleInputChange('unidadasig', e.target.value)}
+                  disabled={loading}
+                  autoComplete="off"
+                  className={inputClass}
+                  placeholder="Placa de la unidad"
+                />
               </div>
             )}
+
+            <SectionLabel index="04" title="Tipos de servicio en la app" />
+
+            <ServiciosCampo servicios={servicios} value={modulos} onChange={setModulos} disabled={loading} />
           </div>
         </form>
       </BaseModal>
