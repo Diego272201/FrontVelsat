@@ -90,7 +90,7 @@ export default function ConductorDialog({
       return false;
     }
     if (!dniValido(formData.dni)) {
-      toast.error('El DNI es obligatorio y debe tener 8 dígitos');
+      toast.error('El DNI es obligatorio y debe tener 8 dígitos (9 si es extranjero)');
       return false;
     }
     if (!formData.brevete.trim()) {
@@ -268,8 +268,8 @@ export default function ConductorDialog({
                   readOnly
                   onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
                   className={inputClass}
-                  placeholder="8 dígitos"
-                  maxLength={8}
+                  placeholder="8 o 9 dígitos"
+                  maxLength={9}
                 />
               </div>
 
