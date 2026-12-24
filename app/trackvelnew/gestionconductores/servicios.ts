@@ -23,8 +23,8 @@ export const API_SERVICIOS = 'https://do.velsat.pe:2083/api/Preplan/ServiciosEmp
 export const esModulo = (valor: string): valor is Modulo =>
   (MODULOS as readonly string[]).includes(valor);
 
-/** El DNI son exactamente 8 dígitos. */
-export const dniValido = (dni: string | null | undefined): boolean => /^\d{8}$/.test((dni ?? '').trim());
+/** El DNI tiene 8 dígitos; 9 si es un documento de extranjería. */
+export const dniValido = (dni: string | null | undefined): boolean => /^\d{8,9}$/.test((dni ?? '').trim());
 
 /** Nombre del tipo de servicio: el de la empresa si lo definió; si no, el estándar. */
 export const etiquetaDe = (servicios: ServicioEmpresa[], modulo: string): string => {
