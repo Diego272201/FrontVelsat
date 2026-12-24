@@ -1,0 +1,192 @@
+/*
+ * Panel de la unidad con telemetría sobre el mapa.
+ * Colores y tipografías salen del sistema de diseño Trackvel (.tv-app en
+ * app/trackvelnew/telemetria/estilos.css); aquí solo va lo propio del panel.
+ *
+ * El ancho libre depende de la lista de unidades y de lo que haya a la derecha, no de la ventana:
+ * por eso se adapta con container queries.
+ */
+.tp {
+  --tp-shadow: 0 8px 24px rgba(15, 27, 45, 0.16);
+  --tp-pad: 12px;
+  position: fixed;
+  bottom: 16px;
+  z-index: 980;
+  container: tp / inline-size;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--tp-shadow);
+  transition: left 0.3s, right 0.3s;
+}
+[data-theme='dark'] .tp { --tp-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); }
+/* Jerarquía: íconos, títulos y nombres de cada dato en --ink y negrita; los valores, más suaves */
+.tp .lucide { flex: none; color: var(--ink); }
+.tp-cam .lucide { color: inherit; }
+
+/* Niveles: el color solo marca estados */
+.tp .is-ok { color: var(--success); }
+.tp .is-alerta { color: var(--warning); }
+.tp .is-critico { color: var(--danger); }
+
+/* ---------- Franja de alerta ---------- */
+.tp-alerta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 3px var(--tp-pad);
+  background: var(--danger-subtle);
+  border-bottom: 1px solid var(--border);
+  border-radius: 7px 7px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 16px;
+}
+.tp-alerta .lucide { color: var(--danger); }
+.tp-alerta strong { margin-right: 6px; font-weight: 600; }
+.tp-alerta span { color: var(--ink-muted); }
+.tp-alerta a { margin-left: auto; color: var(--danger); font-weight: 500; white-space: nowrap; text-decoration: none; }
+.tp-alerta a:hover { text-decoration: underline; }
+
+/* ---------- Fila principal ---------- */
+.tp-main {
+  display: grid;
+  grid-template-columns: 226px minmax(0, 1fr) auto auto;
+  grid-template-areas: 'id met tec btns';
+}
+.tp-id {
+  grid-area: id;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px var(--tp-pad);
+}
+.tp-placa { font: 600 15px/20px var(--font-mono); color: var(--ink); text-transform: uppercase; white-space: nowrap; }
+.tp-meta { display: flex; align-items: flex-start; gap: 5px; min-width: 0; font-size: 11px; line-height: 15px; color: var(--ink-muted); }
+.tp-meta .lucide { margin-top: 1px; }
+.tp-meta > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Los divisores son el fondo del grid visto por el gap de 1px: sirven con cualquier número de columnas */
+.tp-mets {
+  grid-area: met;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: solid var(--border);
+  border-width: 0 1px;
+}
+.tp-met {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px var(--tp-pad);
+  background: var(--bg-surface);
+}
+.tp-met__et { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 15px; font-weight: 600; color: var(--ink); }
+.tp-met__val { font: 500 16px/21px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-muted); white-space: nowrap; }
+.tp-met__val small { margin-left: 3px; font: 400 11px/15px var(--font-sans); color: var(--ink-subtle); }
+.tp-met__est { display: flex; align-items: center; gap: 5px; min-height: 14px; font-size: 11px; line-height: 14px; color: var(--ink-subtle); }
+
+.tp-barra { flex: 1; height: 3px; border-radius: 2px; background: var(--bg-subtle); overflow: hidden; }
+.tp-barra span { display: block; height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.5s; }
+
+.tp-escala { position: relative; flex: 1; height: 3px; border-radius: 2px; background: var(--bg-subtle); }
+.tp-escala i { position: absolute; top: -3px; width: 2px; height: 9px; margin-left: -1px; background: var(--danger); }
+.tp-escala b {
+  position: absolute;
+  top: -3px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  transition: left 0.5s;
+}
+
+.tp-senal { display: inline-flex; align-items: flex-end; gap: 1px; }
+.tp-senal i { width: 3px; border-radius: 1px; background: currentColor; }
+.tp-senal i.is-off { background: var(--border); }
+
+/* ---------- Diagnóstico técnico (IO del equipo) y botones ---------- */
+.tp-tec { grid-area: tec; display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 276px; min-width: 0; padding: 8px 4px 8px var(--tp-pad); }
+.tp-ios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.tp-io { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 4px; min-width: 0; padding: 0 5px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-canvas); font: 600 10px/17px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.tp-io b { min-width: 0; font-weight: 400; color: var(--ink-muted); overflow-wrap: anywhere; }
+.tp-btns { grid-area: btns; display: flex; flex-direction: column; justify-content: center; padding: 6px; }
+.tp-btn { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; cursor: pointer; }
+.tp-btn:hover { background: var(--bg-subtle); }
+.tp-btn:hover .lucide { color: var(--ink); }
+.tp-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* ---------- Detalle ---------- */
+.tp-det {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr);
+  gap: 1px;
+  max-height: 45vh;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 7px 7px;
+  background: var(--border);
+}
+.tp-grupo { min-width: 0; padding: 8px var(--tp-pad) 8px; background: var(--bg-surface); }
+.tp .tp-grupo h4 { margin: 0 0 2px; }
+.tp h4 { margin: 0; font: 700 10px/14px var(--font-sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); }
+/* Si etiqueta y valor no caben juntos, el valor baja de línea en vez de cortarse */
+.tp-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; min-height: 20px; border-bottom: 1px solid var(--border); font-size: 11px; line-height: 15px; }
+.tp-fila:last-child { border-bottom: 0; }
+.tp-fila > span { font-weight: 600; color: var(--ink); }
+.tp-fila > b { margin-left: auto; font: 400 11px/15px var(--font-sans); color: var(--ink-muted); text-align: right; overflow-wrap: anywhere; }
+.tp-fila > b.is-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tp-fila > b.is-vacio { color: var(--ink-subtle); }
+.tp-fila > b.is-ok { color: var(--success); }
+.tp-fila > b.is-alerta { color: var(--warning); }
+.tp-fila > b.is-critico { color: var(--danger); }
+
+/* Vista de calle: ocupa la última celda del detalle, a todo su alto */
+.tp-cam { display: flex; min-width: 0; min-height: 132px; padding: 6px; background: var(--bg-surface); }
+
+/* ---------- Anchos ---------- */
+@container tp (max-width: 1279px) {
+  .tp-main { grid-template-columns: 196px minmax(0, 1fr) auto auto; }
+  /* Motor lleva el texto más largo ("Ignición encendida"); Combustible y Temperatura, los títulos más largos */
+  .tp-mets { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) repeat(2, minmax(0, 1.1fr)) repeat(2, minmax(0, 1fr)); }
+  .tp-id, .tp-grupo { padding-left: 10px; padding-right: 10px; }
+  .tp-met { padding-left: 8px; padding-right: 8px; }
+}
+@container tp (max-width: 1179px) {
+  .tp-tec { width: 190px; padding-left: 8px; }
+  .tp-ios { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+}
+/* Ventanas de 1366 con la lista abierta y algo a la derecha: la identidad y los IO suben a su propia línea y las métricas usan todo el ancho */
+@container tp (max-width: 1019px) {
+  .tp-main { grid-template-columns: minmax(200px, 1fr) minmax(0, max-content) auto; grid-template-areas: 'id tec btns' 'met met met'; }
+  .tp-tec { flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; width: auto; padding: 5px 0; }
+  .tp-tec h4 { flex: none; }
+  .tp-ios { display: flex; flex-wrap: wrap; }
+  .tp-btns { flex-direction: row; padding: 3px 4px; }
+  .tp-id { flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: 4px 16px; padding-top: 5px; padding-bottom: 5px; }
+  .tp-mets { border-width: 1px 0 0; }
+  .tp-met { padding-top: 6px; padding-bottom: 6px; }
+  .tp-det { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.95fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+  .tp h4 { letter-spacing: 0.05em; }
+  .tp-fila { column-gap: 4px; }
+}
+@container tp (max-width: 919px) {
+  .tp-mets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tp-det { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tp-cam { grid-column: span 2; }
+}
+@container tp (max-width: 599px) {
+  .tp-main { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'id btns' 'tec tec' 'met met'; }
+  .tp-id { flex-flow: column; align-items: flex-start; justify-content: center; }
+  .tp-tec { flex-direction: column; align-items: flex-start; gap: 4px; padding: 0 10px 8px; }
+  .tp-det { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 38vh; }
+}

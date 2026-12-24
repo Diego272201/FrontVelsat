@@ -106,8 +106,8 @@ export default function Combustible() {
   }, [placa]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard icon={Fuel} label="Consumo 7 días" value={nf(litrosSemana)} unit="L" trend={-3.1} trendGoodWhenUp={false} hint="vs. semana anterior" />
         <KpiCard icon={Gauge} label="Rendimiento promedio" value={nf(kmSemana / litrosSemana, 2)} unit="km/L" trend={1.8} hint={`${nf(kmSemana)} km recorridos`} />
         <KpiCard icon={Droplets} label="Costo estimado 7 días" value={`S/ ${nf(costoSemana)}`} hint={`Diésel a S/ ${PRECIO_DIESEL}/gal (referencial)`} />
@@ -115,7 +115,7 @@ export default function Combustible() {
       </div>
 
       {sospechosas.length > 0 && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-[var(--danger-subtle)] bg-[var(--danger-subtle)] px-4 py-2.5 text-[13px] text-[var(--danger)]">
+        <div className="flex items-start gap-2.5 rounded-lg border border-[var(--danger-subtle)] bg-[var(--danger-subtle)] px-3 py-1.5 text-[13px] text-[var(--danger)]">
           <TriangleAlert size={17} className="mt-0.5 flex-shrink-0 text-[var(--danger)]" />
           <p>
             <b>{sospechosas.length} descargas sospechosas</b> de combustible en las últimas 48 h (caída brusca del nivel con el
@@ -124,7 +124,7 @@ export default function Combustible() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-5">
         <Panel
           title="Nivel de combustible · 24 h"
           subtitle="Lectura del sensor del tanque vía CAN"
@@ -143,18 +143,18 @@ export default function Combustible() {
             </select>
           }
         >
-          <EChartTel option={nivelOption} height={280} />
+          <EChartTel option={nivelOption} height={214} />
         </Panel>
         <Panel title="Rendimiento por unidad" subtitle="km/L hoy · menor a mayor" className="xl:col-span-2">
-          <div className="max-h-[280px] overflow-y-auto">
+          <div className="max-h-[214px] overflow-y-auto">
             <EChartTel option={rendimientoOption} height={ranking.length * 22 + 30} />
           </div>
         </Panel>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-5">
         <Panel title="Consumo por unidad" subtitle="Hoy" className="xl:col-span-3" bodyClassName="p-0">
-          <div className="max-h-[340px] overflow-auto">
+          <div className="max-h-[320px] overflow-auto lg:max-h-[max(220px,calc(100vh-570px))]">
             <table className="w-full min-w-[620px] text-left text-[13px]">
               <thead className="sticky top-0 bg-[var(--bg-subtle)] text-[12px] text-[var(--ink-muted)]">
                 <tr>
@@ -186,7 +186,7 @@ export default function Combustible() {
             {EVENTOS_COMBUSTIBLE.map((e, i) => {
               const sosp = e.tipo === 'Descarga sospechosa';
               return (
-                <li key={i} className="flex items-start gap-3 px-4 py-2.5">
+                <li key={i} className="flex items-start gap-2.5 px-3 py-1">
                   <span className={`mt-1 h-2 w-2 flex-shrink-0 rounded-full ${sosp ? 'bg-[var(--danger)]' : 'bg-[var(--success)]'}`} />
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-semibold text-[var(--ink)]">

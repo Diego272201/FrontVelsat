@@ -4,7 +4,7 @@
  * Reciben los datos ya consultados por sections/Resumen.tsx.
  */
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, CircleAlert, CircleCheck, Fuel, Loader2 } from 'lucide-react';
+import { ChevronRight, CircleAlert, CircleCheck, Loader2 } from 'lucide-react';
 import EChartTel, { FONT, tooltipBase } from '../EChartTel';
 import { nf } from '../ui';
 import { ConductorEficiencia, MetricasEficiencia, VehiculoEficiencia } from '../eficienciaApi';
@@ -161,7 +161,7 @@ export const Tendencia = React.memo(function Tendencia({
           return `<div style="margin-bottom:4px;font-weight:700">${etiquetaDia(d.fecha, true)}${esHoy ? ' (hoy, hasta ahora)' : ''}</div>${filas.join('')}`;
         },
       },
-      grid: { left: 44, right: 14, top: 28, bottom: 24 },
+      grid: { left: 36, right: 4, top: 24, bottom: 20 },
       xAxis: {
         type: 'category',
         // En rangos largos el día de la semana estorba y el número solo es ambiguo entre meses
@@ -217,14 +217,14 @@ export const Tendencia = React.memo(function Tendencia({
   return (
     <Tarjeta
       title="Tendencia diaria"
-      subtitle={`Toda la flota · últimos ${dias && dias.length > 10 ? 30 : 7} días · hoy en claro`}
+      subtitle={`Últimos ${dias && dias.length > 10 ? 30 : 7} días`}
       className={className}
       right={<Opciones etiqueta="Medida" valor={medida} opciones={ORDEN_MEDIDAS} onChange={setMedida} />}
     >
       {option ? (
-        <EChartTel option={option} height={270} />
+        <EChartTel option={option} height={204} />
       ) : (
-        <Mensaje cargando={serie.cargando} error={serie.error} alto={270}>
+        <Mensaje cargando={serie.cargando} error={serie.error} alto={204}>
           Sin datos en estos días
         </Mensaje>
       )}
@@ -255,20 +255,20 @@ export function Atencion({
   return (
     <Tarjeta
       title="Requiere atención"
-      subtitle={alertas.length ? resumen : 'Unidades, manejo, combustible y mantenimiento'}
+      subtitle={alertas.length ? resumen : undefined}
       className={className}
       bodyClassName=""
     >
       {sinRevisar.length > 0 && (
-        <p className="flex items-center gap-1.5 border-b border-[var(--border)] bg-[var(--warning-subtle)] px-4 py-2 text-[12px] text-[var(--warning)]">
+        <p className="flex items-center gap-1.5 border-b border-[var(--border)] bg-[var(--warning-subtle)] px-3 py-1 text-[12px] text-[var(--warning)]">
           <CircleAlert size={13} className="flex-shrink-0" /> No se pudo revisar: {sinRevisar.join(', ')}
         </p>
       )}
       {alertas.length > 0 ? (
-        <ul className="max-h-[302px] divide-y divide-[var(--border)] overflow-y-auto">
+        <ul className="max-h-[220px] divide-y divide-[var(--border)] overflow-y-auto">
           {alertas.map((a) => (
             <li key={a.id}>
-              <button onClick={() => goTo(a.ir, a.placa)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-[var(--bg-subtle)]">
+              <button onClick={() => goTo(a.ir, a.placa)} className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-[var(--bg-subtle)]">
                 <a.icono className={`tv-icon ${a.critica ? 'text-[var(--danger)]' : 'text-[var(--warning)]'}`} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink)]">
@@ -285,7 +285,7 @@ export function Atencion({
           ))}
         </ul>
       ) : (
-        <Mensaje cargando={cargando} alto={270}>
+        <Mensaje cargando={cargando} alto={204}>
           {sinRevisar.length ? (
             'Sin avisos en lo que sí se pudo revisar'
           ) : (
@@ -325,18 +325,18 @@ export function EnVivo({
   return (
     <Tarjeta
       title="Estado en vivo"
-      subtitle={error && cargado ? 'Sin conexión: se muestra lo último recibido' : 'Datos leídos del vehículo, cada 8 segundos'}
+      subtitle={error && cargado ? 'Sin conexión: se muestra lo último recibido' : 'Cada 8 segundos'}
       className={className}
       bodyClassName=""
       right={<VerMas onClick={() => goTo('unidades')}>Ver unidades</VerMas>}
     >
       {unidades.length === 0 ? (
-        <Mensaje cargando={!cargado && !error} error={error ? 'No se pudo conectar con el servidor. Reintentando…' : null}>
+        <Mensaje alto={90} cargando={!cargado && !error} error={error ? 'No se pudo conectar con el servidor. Reintentando…' : null}>
           No hay unidades con telemetría en esta cuenta
         </Mensaje>
       ) : (
-        <div className="max-h-[360px] overflow-auto">
-          <table className="w-full min-w-[720px] text-left text-[13px]">
+        <div className="max-h-[260px] overflow-auto">
+          <table className="w-full min-w-[660px] text-left text-[13px]">
             <thead className={THEAD}>
               <tr>
                 <th className={`${TH} !px-4`}>Unidad</th>
@@ -358,8 +358,12 @@ export function EnVivo({
                 return (
                   <tr key={u.id} onClick={() => goTo('unidades', u.placa)} className="cursor-pointer hover:bg-[var(--bg-subtle)]">
                     <td className="px-4 py-2">
-                      <p className="tv-num font-semibold text-[var(--ink)]">{u.placa}</p>
-                      <p className="max-w-[190px] truncate text-[12px] text-[var(--ink-muted)]">{conductorDe(u)}</p>
+                      <p className="flex items-baseline gap-2 whitespace-nowrap">
+                        <span className="tv-num font-semibold text-[var(--ink)]">{u.placa}</span>
+                        <span className="max-w-[85px] truncate 2xl:max-w-[220px] text-[12px] text-[var(--ink-muted)]" title={conductorDe(u)}>
+                          {conductorDe(u)}
+                        </span>
+                      </p>
                     </td>
                     <td className="px-2 py-2">
                       <BadgeEstado estado={estado} />
@@ -414,14 +418,14 @@ export function Ranking({
   vehiculos,
   conductores,
   kmMinimo,
-  periodo,
   goTo,
+  className,
 }: {
   vehiculos: Consulta<VehiculoEficiencia[]>;
   conductores: Consulta<ConductorEficiencia[]>;
   kmMinimo: number;
-  periodo: string;
   goTo: GoTo;
+  className?: string;
 }) {
   const [por, setPor] = useState<'vehiculos' | 'conductores'>('vehiculos');
   const consulta = por === 'vehiculos' ? vehiculos : conductores;
@@ -452,12 +456,13 @@ export function Ranking({
 
   return (
     <Tarjeta
-      title="Puntaje de manejo"
-      subtitle={`${periodo} · de 0 a 10`}
-      right={<Opciones etiqueta="Clasificar por" valor={por} opciones={[['vehiculos', 'Vehículos'], ['conductores', 'Conductores']]} onChange={setPor} />}
+      title="Puntaje"
+      className={className}
+      bodyClassName="tv-card__body max-h-[222px] overflow-y-auto"
+      right={<Opciones etiqueta="Clasificar por" valor={por} opciones={[['vehiculos', 'Unidades'], ['conductores', 'Conductores']]} onChange={setPor} />}
     >
       {puestos.length === 0 ? (
-        <Mensaje cargando={consulta.cargando && !consulta.data} error={consulta.error}>
+        <Mensaje alto={90} cargando={consulta.cargando && !consulta.data} error={consulta.error}>
           {por === 'conductores' && sinLlavePct > 0
             ? `Ningún conductor con puntaje: el ${sinLlavePct} % de los km se recorrió sin llave iButton`
             : `Nadie llegó a los ${nf(kmMinimo)} km mínimos para tener puntaje`}
@@ -481,7 +486,7 @@ export function Ranking({
             </>
           )}
           {por === 'conductores' && sinLlavePct > 0 && <p className="mt-2.5 text-[12px] text-[var(--ink-muted)]">El {sinLlavePct} % de los km se recorrió sin llave iButton.</p>}
-          <div className="mt-3 flex justify-end">
+          <div className="mt-1 flex justify-end">
             <VerMas onClick={() => goTo('eficiencia')}>Ver conducción eficiente</VerMas>
           </div>
         </>
@@ -507,7 +512,7 @@ function FilaPuesto({ pos, p }: { pos: number; p: Puesto }) {
 /* Eventos de conducción por tipo                                      */
 /* ------------------------------------------------------------------ */
 
-export function Conduccion({ total, cargando, periodo, goTo }: { total: MetricasEficiencia | null; cargando: boolean; periodo: string; goTo: GoTo }) {
+export function Conduccion({ total, cargando, goTo, className }: { total: MetricasEficiencia | null; cargando: boolean; goTo: GoTo; className?: string }) {
   const filas = total
     ? [
         { nombre: 'Frenadas bruscas', n: total.frenadas, alta: total.frenadasAlta },
@@ -521,26 +526,26 @@ export function Conduccion({ total, cargando, periodo, goTo }: { total: Metricas
   const suma = filas.reduce((s, x) => s + x.n, 0);
   const max = Math.max(1, ...filas.map((x) => x.n));
   return (
-    <Tarjeta title="Eventos de conducción" subtitle={`${periodo}, por tipo`} right={<VerMas onClick={() => goTo('eficiencia')}>Ver detalle</VerMas>}>
+    <Tarjeta title="Eventos de conducción" className={className} right={<VerMas onClick={() => goTo('eficiencia')}>Ver</VerMas>}>
       {!total ? (
         <Mensaje cargando={cargando}>Sin datos</Mensaje>
       ) : (
         <>
-          <p className="mb-3 text-[12px] text-[var(--ink-muted)]">
-            <b className="text-[21px] font-semibold tv-num text-[var(--ink)]">{nf(suma)}</b> {suma === 1 ? 'evento' : 'eventos'}
+          <p className="mb-1.5 text-[12px] text-[var(--ink-muted)]">
+            <b className="text-[18px] font-semibold tv-num text-[var(--ink)]">{nf(suma)}</b> {suma === 1 ? 'evento' : 'eventos'}
             {total.km >= 1 && ` · ${nf((suma * 100) / total.km, 1)} por cada 100 km`}
           </p>
-          <ul className="flex flex-col gap-2.5">
+          <ul className="flex flex-col gap-1.5">
             {filas.map((x) => (
               <li key={x.nombre}>
-                <div className="mb-1 flex items-baseline justify-between gap-2 text-[13px]">
+                <div className="mb-0.5 flex items-baseline justify-between gap-2 text-[12px] leading-4">
                   <span className="text-[var(--ink-muted)]">
                     {x.nombre}
-                    {x.alta > 0 && <span className="text-[12px] text-[var(--ink-muted)]"> · {nf(x.alta)} a alta velocidad</span>}
+                    {x.alta > 0 && <span className="text-[12px] text-[var(--ink-muted)]"> · {nf(x.alta)} a alta vel.</span>}
                   </span>
                   <span className="font-semibold tv-num text-[var(--ink)]">{nf(x.n)}</span>
                 </div>
-                <div className="h-1.5 rounded-full bg-[var(--bg-subtle)]">
+                <div className="h-1 rounded-full bg-[var(--bg-subtle)]">
                   <div className="h-full rounded-full bg-[var(--primary)]" style={{ width: `${(x.n / max) * 100}%` }} />
                 </div>
               </li>
@@ -559,14 +564,12 @@ export function Conduccion({ total, cargando, periodo, goTo }: { total: Metricas
 export function Combustible({
   consulta,
   precioDe,
-  periodo,
   goTo,
   className,
 }: {
   consulta: Consulta<RespuestaCombustible>;
   /** Precio por galón de un día (manual o el de Lima); null = sin precio */
   precioDe: ((fecha: string) => number | null) | null;
-  periodo: string;
   goTo: GoTo;
   className?: string;
 }) {
@@ -575,20 +578,20 @@ export function Combustible({
   const parte = (n: number, uno: string, varios: string, gal: number | null) => `${n} ${n === 1 ? uno : varios}${gal === null || n === 0 ? '' : ` (${nf(gal, 1)} gal)`}`;
   return (
     <Tarjeta
-      title="Recargas y caídas de combustible"
-      subtitle={t ? `${periodo} · ${parte(t.recargas, 'recarga', 'recargas', t.galonesRecargados)} · ${parte(t.caidas, 'caída', 'caídas', t.galonesCaida)}` : periodo}
+      title="Recargas y caídas"
+      subtitle={t ? `${parte(t.recargas, 'recarga', 'recargas', t.galonesRecargados)} · ${parte(t.caidas, 'caída', 'caídas', t.galonesCaida)}` : undefined}
       className={className}
       bodyClassName=""
       right={<VerMas onClick={() => goTo('graficos')}>Ver gráficos</VerMas>}
     >
       {eventos.length === 0 ? (
-        <Mensaje cargando={consulta.cargando && !consulta.data} error={consulta.error}>
-          <Fuel size={26} className="text-[var(--ink-subtle)]" /> Sin recargas ni caídas en este periodo
+        <Mensaje alto={90} cargando={consulta.cargando && !consulta.data} error={consulta.error}>
+          Sin recargas ni caídas en este periodo
         </Mensaje>
       ) : (
         <>
           <div className="max-h-[260px] overflow-auto">
-            <table className="w-full min-w-[620px] text-left text-[13px]">
+            <table className="w-full min-w-[600px] text-left text-[13px]">
               <thead className={THEAD}>
                 <tr>
                   <th className={`${TH} !px-4`}>Hora</th>
@@ -612,7 +615,7 @@ export function Combustible({
             </table>
           </div>
           {eventos.some((e) => e.galones === null) && (
-            <p className="border-t border-[var(--border)] px-4 py-2 text-[12px] text-[var(--ink-muted)]">
+            <p className="border-t border-[var(--border)] px-3 py-1.5 text-[12px] text-[var(--ink-muted)]">
               Para ver los galones,{' '}
               <button onClick={() => goTo('configuracion')} className="font-semibold text-[var(--primary)] hover:underline">
                 indica la capacidad del tanque en Configuración
@@ -650,7 +653,7 @@ function FilaCombustible({ e, precioDe }: { e: EventoCombustible; precioDe: ((fe
           {precio === null ? '—' : `S/ ${nf(e.galones! * precio)}`}
         </td>
       )}
-      <td className="max-w-[260px] px-4 py-2 text-[12px]">
+      <td className="w-full min-w-[110px] max-w-0 px-4 py-2 text-[12px]">
         {conMapa ? (
           <a href={`https://www.google.com/maps?q=${e.latitud},${e.longitud}`} target="_blank" rel="noopener noreferrer" title={lugar} className="block truncate text-[var(--primary)] hover:underline">
             {lugar}

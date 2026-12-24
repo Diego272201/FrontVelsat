@@ -6,13 +6,16 @@
 
 export const CONDUCTOR_TEL_URL = 'https://do.velsat.pe:2083/api/ConductorTelemetria';
 
+/** Estado "A": conductor activo */
+export const ESTADO_ACTIVO = 'A';
+
 export interface ConductorTelemetria {
-  codtaxi: number;
+  id: number;
   nombres: string;
   apellidos: string;
   dni: string | null;
   telefono: string | null;
-  brevete: string | null;
+  estado: string | null;
   codusuario: string;
   codigoIbutton: string | null;
   traccarDriverId: number | null;
@@ -25,14 +28,15 @@ export interface ConductorTelemetriaInput {
   apellidos: string;
   dni: string;
   telefono: string;
-  brevete: string;
+  /** Se conserva el del registro: el PUT reemplaza todos los campos */
+  estado: string;
   codusuario: string;
   codigoIbutton: string;
 }
 
 export interface RespuestaGuardado {
   mensaje?: string;
-  codtaxi?: number;
+  id?: number;
   traccarDriverId?: number | null;
   traccarSync?: boolean;
   /** Presente si la BD se guardó pero Traccar falló (no hay reintento automático) */
@@ -96,8 +100,8 @@ export const listarConductores = (codusuario: string) =>
     (d) => (Array.isArray(d) ? d : []),
   );
 
-export const obtenerConductor = (codtaxi: number) =>
-  request<ConductorTelemetria>(`${CONDUCTOR_TEL_URL}/${codtaxi}`);
+export const obtenerConductor = (id: number) =>
+  request<ConductorTelemetria>(`${CONDUCTOR_TEL_URL}/${id}`);
 
 /**
  * Cuerpo que se envía: textos recortados, iButton normalizado y opcionales vacíos como null
@@ -110,7 +114,7 @@ function cuerpo(body: ConductorTelemetriaInput) {
     apellidos: body.apellidos.trim(),
     dni: opt(body.dni),
     telefono: opt(body.telefono),
-    brevete: opt(body.brevete),
+    estado: body.estado || ESTADO_ACTIVO,
     codusuario: body.codusuario,
     codigoIbutton: opt(normalizarIbutton(body.codigoIbutton)),
   });
@@ -119,11 +123,11 @@ function cuerpo(body: ConductorTelemetriaInput) {
 export const crearConductor = (body: ConductorTelemetriaInput) =>
   request<RespuestaGuardado>(CONDUCTOR_TEL_URL, { method: 'POST', body: cuerpo(body) });
 
-export const editarConductor = (codtaxi: number, body: ConductorTelemetriaInput) =>
-  request<RespuestaGuardado>(`${CONDUCTOR_TEL_URL}/${codtaxi}`, { method: 'PUT', body: cuerpo(body) });
+export const editarConductor = (id: number, body: ConductorTelemetriaInput) =>
+  request<RespuestaGuardado>(`${CONDUCTOR_TEL_URL}/${id}`, { method: 'PUT', body: cuerpo(body) });
 
-export const eliminarConductor = (codtaxi: number) =>
-  request<RespuestaGuardado>(`${CONDUCTOR_TEL_URL}/${codtaxi}`, { method: 'DELETE' });
+export const eliminarConductor = (id: number) =>
+  request<RespuestaGuardado>(`${CONDUCTOR_TEL_URL}/${id}`, { method: 'DELETE' });
 
 /* ---------------- iButton ---------------- */
 
@@ -142,7 +146,7 @@ export const aInput = (c: ConductorTelemetria): ConductorTelemetriaInput => ({
   apellidos: c.apellidos ?? '',
   dni: c.dni ?? '',
   telefono: c.telefono ?? '',
-  brevete: c.brevete ?? '',
+  estado: c.estado ?? ESTADO_ACTIVO,
   codusuario: c.codusuario,
   codigoIbutton: c.codigoIbutton ?? '',
 });

@@ -545,10 +545,10 @@ export default function ConduccionEficiente({ irAConfiguracion }: { irAConfigura
   }, [claveEnMapa]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2.5">
       <section className="flex min-w-0 flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
         {/* Vista */}
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-3 pt-2">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-3 pt-1">
           <div className="flex gap-1">
             {(
               [
@@ -584,7 +584,7 @@ export default function ConduccionEficiente({ irAConfiguracion }: { irAConfigura
         </div>
 
         {/* Barra de herramientas */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-2 py-1.5">
           <div className="flex h-8 min-w-[200px] flex-1 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 focus-within:border-[var(--primary)] focus-within:bg-[var(--bg-surface)] sm:max-w-[260px]">
             <Search size={14} className="text-[var(--ink-subtle)]" />
             <input
@@ -783,7 +783,7 @@ export default function ConduccionEficiente({ irAConfiguracion }: { irAConfigura
         {/* Tabla */}
         <div
           ref={tablaRef}
-          className={`relative overflow-auto ${enMapa ? 'max-h-[30vh] min-h-[150px]' : 'max-h-[calc(100vh-318px)] min-h-[260px]'}`}
+          className={`relative overflow-auto ${enMapa ? 'max-h-[30vh] min-h-[150px]' : 'max-h-[calc(100vh-232px)] min-h-[160px]'}`}
         >
           <table className="w-full border-separate border-spacing-0 text-[13px]">
             <thead className="sticky top-0 z-10">
@@ -880,7 +880,7 @@ export default function ConduccionEficiente({ irAConfiguracion }: { irAConfigura
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--border)] px-3 py-2 text-[12px] text-[var(--ink-muted)]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--border)] px-3 py-1 text-[12px] text-[var(--ink-muted)]">
           <span>Clic en una fila para ver sus eventos en el mapa</span>
           <span className="flex items-center gap-1">
             <TriangleAlert size={13} className="text-[var(--danger)]" /> Puntaje menor a {PUNTAJE_ATENCION}
@@ -1177,8 +1177,8 @@ function DetalleFila({
         </span>
       }
     >
-      <div className="grid gap-4 md:grid-cols-[230px_1fr]">
-        <div className="flex flex-col gap-4">
+      <div className="grid gap-2.5 md:grid-cols-[230px_1fr]">
+        <div className="flex flex-col gap-2.5">
           <div className="rounded-lg border border-[var(--border)] p-3 text-center">
             <p className="text-[12px] font-medium text-[var(--ink-muted)]">Puntos de conducción</p>
             {fila.puntos !== null && n ? (

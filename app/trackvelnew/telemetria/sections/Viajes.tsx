@@ -105,10 +105,10 @@ export default function Viajes() {
   }, [totales, cortos]);
 
   return (
-    <div className="flex flex-col gap-4" style={{ fontFamily: FONT }}>
+    <div className="flex flex-col gap-2.5" style={{ fontFamily: FONT }}>
       {/* Filtros */}
       <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
           <FilterField label="Unidad">
             <div className="relative flex items-center">
               <select
@@ -180,7 +180,7 @@ export default function Viajes() {
       </section>
 
       {!consultada ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-16 text-center text-[var(--ink-muted)] shadow-[var(--shadow-card)]">
+        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-8 text-center text-[var(--ink-muted)] shadow-[var(--shadow-card)]">
           <Route size={40} className="text-[var(--ink-subtle)]" />
           {unitsStatus === 'ready' && !units.length ? (
             <p className="text-[15px] font-semibold text-[var(--ink-muted)]">No hay unidades con telemetría en esta cuenta</p>
@@ -208,11 +208,11 @@ export default function Viajes() {
       ) : (
         <>
           {tarjetas && (
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
               {tarjetas.map((t) => (
-                <div key={t.label} className="flex min-w-0 flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2.5 shadow-[var(--shadow-card)]">
+                <div key={t.label} className="flex min-w-0 flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 shadow-[var(--shadow-card)]">
                   <span className="truncate text-[12px] font-medium text-[var(--ink-muted)]">{t.label}</span>
-                  <span className="mt-0.5 flex items-baseline gap-1 text-[22px] font-semibold leading-tight tv-num text-[var(--ink)]">
+                  <span className="flex items-baseline gap-1 text-[18px] font-semibold leading-tight tv-num text-[var(--ink)]">
                     {t.valor}
                     {t.unidad && <span className="text-[12px] font-semibold text-[var(--ink-muted)]">{t.unidad}</span>}
                   </span>
@@ -223,7 +223,7 @@ export default function Viajes() {
           )}
 
           <section className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
+            <div className="tv-card__head flex-wrap">
               <div>
                 <h3 className="tv-card__title">Detalle de viajes</h3>
                 <p className="tv-card__sub">
@@ -244,7 +244,7 @@ export default function Viajes() {
               )}
             </div>
 
-            <div className="max-h-[620px] overflow-auto">
+            <div className="max-h-[max(300px,calc(100vh-264px))] overflow-auto">
               <table className="w-full min-w-[1180px] text-left text-[13px]">
                 <thead className="sticky top-0 z-[2] bg-[var(--bg-subtle)] text-[12px] text-[var(--ink-muted)]">
                   <tr>

@@ -1833,16 +1833,14 @@ export default function RequestPage() {
           device={{
             deviceId: telemetriaDevice.deviceId,
             attributes: telemetriaDevice.attributes as Record<string, unknown>,
-            lastGPSTimestamp: telemetriaDevice.lastGPSTimestamp,
             ignition: telemetriaDevice.ignition,
             lastValidSpeed: telemetriaDevice.lastValidSpeed,
-            direccion: telemetriaDevice.direccion,
           }}
           username={session?.user?.username || ''}
           // Siempre, sin depender de la preferencia "Seguir unidad seleccionada (cámara fija)"
           camara={<FollowUnitCamera embedded device={telemetriaDevice} />}
           // Deja libre el visor de otra unidad (abajo a la derecha) o, si hay novedades vigentes, su botón
-          rightOffset={unidadEnVisor ? 340 : hayNovedades ? 92 : 12}
+          rightOffset={unidadEnVisor ? 340 : hayNovedades ? 92 : 16}
           onClose={() => setTelemetriaDeviceId(null)}
         />
       )}

@@ -65,15 +65,15 @@ export default function Conductores() {
   const cs = colorPuntaje(sel.puntaje);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard icon={Trophy} label="Puntaje promedio" value={promedio} unit="/100" trend={1.2} hint="vs. semana anterior" />
         <KpiCard icon={Users} label="Conductores evaluados" value={PUNTAJE_CONDUCTORES.length} hint="con unidad con telemetría" />
         <KpiCard icon={TrendingUp} label="Excelentes (≥ 85)" value={excelentes} hint="conductores" />
         <KpiCard icon={TrendingDown} label="En riesgo (< 55)" value={riesgo} hint="requieren capacitación" />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-3">
         <Panel
           title="Ranking de conductores"
           subtitle="Semana actual · clic en un conductor para ver el detalle"
@@ -94,7 +94,7 @@ export default function Conductores() {
             </div>
           }
         >
-          <div className="max-h-[520px] overflow-auto">
+          <div className="max-h-[520px] overflow-auto lg:max-h-[max(300px,calc(100vh-232px))]">
             <table className="w-full min-w-[760px] text-left text-[13px]">
               <thead className="sticky top-0 bg-[var(--bg-subtle)] text-[12px] text-[var(--ink-muted)]">
                 <tr>
@@ -121,8 +121,10 @@ export default function Conductores() {
                     >
                       <td className="px-4 py-2 font-semibold text-[var(--ink-subtle)]">{i + 1}</td>
                       <td className="px-2 py-2">
-                        <p className="font-semibold text-[var(--ink)]">{c.conductor}</p>
-                        <p className="tv-num text-[12px] text-[var(--ink-muted)]">{c.placa}</p>
+                        <p className="flex items-baseline gap-2 whitespace-nowrap">
+                          <span className="font-semibold text-[var(--ink)]">{c.conductor}</span>
+                          <span className="tv-num text-[12px] text-[var(--ink-muted)]">{c.placa}</span>
+                        </p>
                       </td>
                       <td className="px-2 py-2">
                         <div className="flex items-center gap-2">
@@ -150,12 +152,12 @@ export default function Conductores() {
           </div>
         </Panel>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2.5">
           <Panel title={sel.conductor} subtitle={`${sel.placa} · ${nf(sel.km)} km esta semana`}>
-            <div className="mb-4 flex items-center gap-4">
-              <div className={`flex h-20 w-20 flex-col items-center justify-center rounded-full ring-4 ${cs.bg} ${cs.ring}`}>
-                <span className={`text-[26px] font-semibold leading-none tv-num ${cs.text}`}>{sel.puntaje}</span>
-                <span className="text-[12px] font-semibold text-[var(--ink-muted)]">/ 100</span>
+            <div className="mb-2 flex items-center gap-3">
+              <div className={`flex h-14 w-14 flex-shrink-0 flex-col items-center justify-center rounded-full ring-4 ${cs.bg} ${cs.ring}`}>
+                <span className={`text-[18px] font-semibold leading-none tv-num ${cs.text}`}>{sel.puntaje}</span>
+                <span className="text-[12px] leading-4 text-[var(--ink-muted)]">/ 100</span>
               </div>
               <div>
                 <p className={`text-[15px] font-semibold ${cs.text}`}>{cs.label}</p>
@@ -165,7 +167,7 @@ export default function Conductores() {
                 <p className="text-[12px] text-[var(--ink-muted)]">Ralentí: {nf(sel.ralentiMin)} min</p>
               </div>
             </div>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-1.5">
               {desglose.map((d) => (
                 <li key={d.label}>
                   <div className="mb-0.5 flex justify-between text-[12px]">
@@ -181,10 +183,10 @@ export default function Conductores() {
           </Panel>
 
           <Panel title="Evolución del puntaje de flota" subtitle="Últimas 8 semanas">
-            <EChartTel option={tendenciaOption} height={170} />
+            <EChartTel option={tendenciaOption} height={150} />
           </Panel>
 
-          <div className="flex gap-2 rounded-lg border border-[var(--primary-subtle)] bg-[var(--primary-subtle)] p-3 text-[12px] leading-relaxed text-[var(--ink)]">
+          <div className="flex gap-2 rounded-lg border border-[var(--primary-subtle)] bg-[var(--primary-subtle)] px-3 py-2 text-[12px] leading-4 text-[var(--ink)]">
             <Info size={15} className="mt-0.5 flex-shrink-0 text-[var(--primary)]" />
             <p>
               El puntaje parte de 100 y descuenta por cada evento cada 1.000 km (exceso de velocidad pesa más que una frenada

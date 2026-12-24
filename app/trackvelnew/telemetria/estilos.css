@@ -217,3 +217,62 @@
   .tv-stat:nth-child(2) { border-right: 0; }
   .tv-stat:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
 }
+
+/* ------------------------------------------------------------------ */
+/* Versión densa: toda la sección (la mayor cantidad de datos a la vista) */
+/* ------------------------------------------------------------------ */
+
+.tv-denso .tv-page-title { font-size: 18px; line-height: 24px; }
+
+/* Título y subtítulo en la misma línea; si no entra, el subtítulo baja */
+.tv-denso .tv-card__head { padding: 6px 12px; min-height: 38px; align-items: center !important; gap: 4px 12px; }
+.tv-denso .tv-card__head > div:first-child { display: flex; flex: 1 1 130px; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.tv-denso .tv-card__title { font-size: 14px; line-height: 20px; white-space: nowrap; }
+.tv-denso .tv-card__sub { min-width: 0; font-size: 12px; line-height: 16px; }
+.tv-denso .tv-card__body { padding: 8px 12px; }
+/* Resumen: paneles angostos, el subtítulo se recorta en vez de bajar */
+.tv-1linea .tv-card__head > div:first-child { flex: 0 1 auto; flex-wrap: nowrap; }
+.tv-1linea .tv-card__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.tv-denso .tv-seg button { height: 22px; padding: 0 8px; }
+.tv-denso .tv-btn { height: 28px; padding: 0 10px; }
+.tv-denso .tv-btn--sm { height: 24px; padding: 0 6px; gap: 2px; }
+.tv-denso .tv-input { height: 28px; padding: 0 8px; }
+.tv-denso .tv-badge { height: 20px; padding: 0 6px; }
+
+.tv-denso :is(td, th) { padding-top: 5px; padding-bottom: 5px; }
+/* Las columnas fijas (Conducción eficiente) llevan su propio ancho */
+.tv-denso :is(td, th):first-child:not(.sticky) { padding-left: 12px !important; }
+.tv-denso :is(td, th):last-child:not(.sticky) { padding-right: 12px !important; }
+
+/* Lista clave–valor y franja de cifras */
+.tv-denso .tv-dl { padding: 2px 12px; }
+.tv-denso .tv-dl__row { min-height: 27px; }
+.tv-denso .tv-dl dt { gap: 8px; font-size: 12px; }
+.tv-denso .tv-dl dd, .tv-denso .tv-dl dd.is-text { font-size: 13px; line-height: 18px; }
+.tv-denso .tv-stat { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 5px 12px; }
+.tv-denso .tv-stat__value { font-size: 16px; line-height: 22px; }
+
+/* Unidades: lista y medidores con el texto a la izquierda y el arco a la derecha */
+.tv-denso .tv-unit { padding: 6px 8px; gap: 2px 8px; }
+.tv-denso .tv-plate { font-size: 18px; line-height: 24px; }
+.tv-denso .tv-kpi { flex-direction: row; align-items: center; justify-content: space-between; padding: 6px 12px; }
+.tv-denso .tv-kpi__head { padding: 0; }
+.tv-denso .tv-kpi__gauge { flex: none; width: 96px; height: 80px; margin: 0; }
+.tv-denso .tv-kpi__gauge svg { width: 96px; height: 83px; }
+.tv-denso .tv-kpi__value { top: 27px; }
+.tv-denso .tv-kpi__num { font-size: 20px; line-height: 24px; }
+.tv-denso .tv-kpi__unit { line-height: 14px; }
+.tv-denso .tv-kpi__scale { display: none; }
+
+/* Franja de indicadores: celdas unidas, la línea entre ellas es el fondo que asoma por el hueco de 1px */
+.tv-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; background: var(--border); }
+.tv-kpis > * { background: var(--bg-surface); container-type: inline-size; }
+/* Sin sitio para el mini gráfico, manda la cifra */
+@container (max-width: 175px) { .tv-mini { display: none; } }
+.tv-kpis > :last-child { grid-column: span 2; }
+@media (min-width: 768px) { .tv-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1536px) {
+  .tv-kpis { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .tv-kpis > :last-child { grid-column: auto; }
+}

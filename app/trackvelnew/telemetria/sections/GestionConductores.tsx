@@ -13,16 +13,16 @@ import {
   RefreshCw,
   Search,
   Trash2,
-  Users,
   X,
 } from 'lucide-react';
 import { useUsername } from '@/hooks/useUsername';
 import ConfirmDialog from '../../geocercas/ConfirmDialog';
-import { KpiCard, Panel } from '../ui';
+import { Panel } from '../ui';
 import {
   ConductorApiError,
   ConductorTelemetria,
   ConductorTelemetriaInput,
+  ESTADO_ACTIVO,
   RespuestaGuardado,
   aInput,
   crearConductor,
@@ -100,7 +100,6 @@ export default function GestionConductores() {
       return (
         nombreCompleto(c).toLowerCase().includes(q) ||
         (c.dni ?? '').includes(q) ||
-        (c.brevete ?? '').toLowerCase().includes(q) ||
         (c.telefono ?? '').includes(q) ||
         (!!qHex && (c.codigoIbutton ?? '').includes(qHex))
       );
@@ -112,9 +111,9 @@ export default function GestionConductores() {
     if (!c) return;
     setAEliminar(null);
     try {
-      const r = await eliminarConductor(c.codtaxi);
+      const r = await eliminarConductor(c.id);
       avisarResultado(r, 'Conductor eliminado correctamente.');
-      setConductores((prev) => prev.filter((x) => x.codtaxi !== c.codtaxi));
+      setConductores((prev) => prev.filter((x) => x.id !== c.id));
     } catch (e) {
       toast.error(errorMsg(e));
       if (e instanceof ConductorApiError && e.status === 404) cargar();
@@ -135,12 +134,7 @@ export default function GestionConductores() {
   ];
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <KpiCard icon={Users} label="Conductores" value={loading ? '—' : conductores.length} hint="de telemetría en la cuenta" />
-        <KpiCard icon={KeyRound} label="Con llave iButton" value={loading ? '—' : conLlave} hint={`${loading ? '—' : conductores.length - conLlave} sin llave asignada`} />
-      </div>
-
+    <div className="flex flex-col gap-2.5">
       <Panel
         bodyClassName="p-0"
         title="Conductores con llave iButton"
@@ -151,7 +145,7 @@ export default function GestionConductores() {
               onClick={cargar}
               disabled={loading || !username}
               title="Actualizar"
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)] disabled:opacity-50"
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)] disabled:opacity-50"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             </button>
@@ -165,13 +159,13 @@ export default function GestionConductores() {
           </>
         }
       >
-        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-4 py-2.5">
-          <div className="flex h-8 min-w-[220px] flex-1 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 focus-within:border-[var(--primary)] focus-within:bg-[var(--bg-surface)] sm:max-w-[340px]">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-2 py-1.5">
+          <div className="flex h-7 min-w-[220px] flex-1 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 focus-within:border-[var(--primary)] focus-within:bg-[var(--bg-surface)] sm:max-w-[340px]">
             <Search size={14} className="text-[var(--ink-subtle)]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Nombre, DNI, brevete, teléfono o iButton"
+              placeholder="Nombre, DNI, teléfono o iButton"
               className="h-full w-full bg-transparent text-[13px] outline-none placeholder:text-[var(--ink-subtle)]"
             />
             {query && (
@@ -200,11 +194,11 @@ export default function GestionConductores() {
             )}
           </div>
         ) : loading ? (
-          <div className="flex items-center justify-center gap-2 px-4 py-14 text-[13px] text-[var(--ink-muted)]">
+          <div className="flex items-center justify-center gap-2 px-4 py-8 text-[13px] text-[var(--ink-muted)]">
             <Loader2 size={16} className="animate-spin" /> Cargando conductores…
           </div>
         ) : conductores.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-4 py-14 text-center">
+          <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-subtle)] text-[var(--accent)]">
               <KeyRound size={22} />
             </div>
@@ -227,14 +221,13 @@ export default function GestionConductores() {
                   <th className="px-4 py-2 font-medium">Conductor</th>
                   <th className="px-2 py-2 font-medium">DNI</th>
                   <th className="px-2 py-2 font-medium">Teléfono</th>
-                  <th className="px-2 py-2 font-medium">Brevete</th>
                   <th className="px-2 py-2 font-medium">Llave iButton</th>
                   <th className="px-4 py-2 text-right font-medium">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
                 {lista.map((c) => (
-                  <tr key={c.codtaxi} className="hover:bg-[var(--bg-subtle)]">
+                  <tr key={c.id} className="hover:bg-[var(--bg-subtle)]">
                     <td className="px-4 py-2">
                       <div className="flex items-center gap-2.5">
                         <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary-subtle)] text-[12px] font-semibold uppercase text-[var(--primary)]">
@@ -242,13 +235,12 @@ export default function GestionConductores() {
                         </div>
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-[var(--ink)]">{nombreCompleto(c)}</p>
-                          <p className="text-[12px] text-[var(--ink-subtle)]">Cód. {c.codtaxi}</p>
+                          <p className="text-[12px] text-[var(--ink-subtle)]">Cód. {c.id}</p>
                         </div>
                       </div>
                     </td>
                     <td className="px-2 py-2 tv-num text-[var(--ink)]">{c.dni || <Vacio />}</td>
                     <td className="px-2 py-2 tv-num text-[var(--ink)]">{c.telefono || <Vacio />}</td>
-                    <td className="px-2 py-2 text-[var(--ink)]">{c.brevete || <Vacio />}</td>
                     <td className="px-2 py-2">
                       {c.codigoIbutton ? (
                         <span className="inline-flex items-center gap-1.5">
@@ -358,7 +350,7 @@ function ConductorModal({
   const [form, setForm] = useState<ConductorTelemetriaInput>(
     conductor
       ? aInput(conductor)
-      : { nombres: '', apellidos: '', dni: '', telefono: '', brevete: '', codusuario, codigoIbutton: '' },
+      : { nombres: '', apellidos: '', dni: '', telefono: '', estado: ESTADO_ACTIVO, codusuario, codigoIbutton: '' },
   );
   const [tocado, setTocado] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -404,7 +396,7 @@ function ConductorModal({
       const r =
         modo === 'crear'
           ? await crearConductor(form)
-          : await editarConductor(conductor!.codtaxi, form); // PUT: siempre el registro completo
+          : await editarConductor(conductor!.id, form); // PUT: siempre el registro completo
       avisarResultado(r, modo === 'crear' ? 'Conductor creado correctamente.' : 'Conductor actualizado correctamente.');
       onSaved();
     } catch (err) {
@@ -428,7 +420,7 @@ function ConductorModal({
           <div>
             <h3 className="tv-card__title">{modo === 'crear' ? 'Nuevo conductor' : 'Editar conductor'}</h3>
             <p className="tv-card__sub">
-              {modo === 'crear' ? 'Conductor de telemetría con llave iButton' : `Cód. ${conductor?.codtaxi} · ${nombreCompleto(conductor!)}`}
+              {modo === 'crear' ? 'Conductor de telemetría con llave iButton' : `Cód. ${conductor?.id} · ${nombreCompleto(conductor!)}`}
             </p>
           </div>
           <button type="button" onClick={onClose} disabled={guardando} className="rounded-md p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]">
@@ -436,8 +428,8 @@ function ConductorModal({
           </button>
         </header>
 
-        <div className="flex flex-col gap-4 overflow-y-auto px-5 py-4">
-          <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-2.5 overflow-y-auto px-5 py-4">
+          <fieldset className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <legend className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-muted)]">
               <IdCard size={13} /> Datos personales
             </legend>
@@ -452,9 +444,6 @@ function ConductorModal({
             </Campo>
             <Campo label="Teléfono">
               <input value={form.telefono} onChange={set('telefono')} inputMode="tel" maxLength={15} className={inputCls(false)} placeholder="999999999" />
-            </Campo>
-            <Campo label="Brevete" className="sm:col-span-2">
-              <input value={form.brevete} onChange={(e) => setForm((f) => ({ ...f, brevete: e.target.value.toUpperCase() }))} maxLength={20} className={inputCls(false)} placeholder="Q12345678" />
             </Campo>
           </fieldset>
 

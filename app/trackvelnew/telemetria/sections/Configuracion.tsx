@@ -55,7 +55,7 @@ const mensajeDe = (e: unknown, porDefecto: string) => (e instanceof EficienciaAp
 
 export default function Configuracion() {
   return (
-    <div className="tv flex flex-col gap-4">
+    <div className="tv flex flex-col gap-2.5">
       <ConfigCombustible />
       <Puntaje />
     </div>
@@ -157,8 +157,8 @@ function Puntaje() {
     ));
 
   return (
-    <div className="tv grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <form onSubmit={guardar} noValidate className="flex min-w-0 flex-col gap-4">
+    <div className="tv grid items-start gap-2.5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <form onSubmit={guardar} noValidate className="grid min-w-0 grid-cols-1 items-start gap-2.5 2xl:grid-cols-2">
         <section className="tv-card">
           <header className="tv-card__head">
             <div>
@@ -166,7 +166,7 @@ function Puntaje() {
               <p className="tv-card__sub">Cuánto descuenta cada evento del puntaje, por cada 100 km. Con 0 el evento no descuenta.</p>
             </div>
           </header>
-          <div className="px-4">{filas(CAMPOS_PUNTOS)}</div>
+          <div className="px-3">{filas(CAMPOS_PUNTOS)}</div>
         </section>
 
         <section className="tv-card">
@@ -176,10 +176,10 @@ function Puntaje() {
               <p className="tv-card__sub">Límites que se usan para clasificar los eventos y calcular el puntaje.</p>
             </div>
           </header>
-          <div className="px-4">{filas(CAMPOS_UMBRALES)}</div>
+          <div className="px-3">{filas(CAMPOS_UMBRALES)}</div>
         </section>
 
-        <p className="flex items-start gap-2 text-[13px] leading-[18px] text-[var(--ink-muted)]">
+        <p className="flex items-start gap-2 text-[12px] leading-4 text-[var(--ink-muted)] 2xl:col-span-2">
           <Info className="tv-icon mt-px" />
           <span>
             Los cambios se aplican a toda la cuenta y también a las fechas pasadas, porque el puntaje se calcula al consultar. No cambian la
@@ -188,7 +188,7 @@ function Puntaje() {
         </p>
 
         {/* Acciones: siempre a la vista mientras se edita */}
-        <div className="tv-card sticky -bottom-3 z-10 md:-bottom-4 flex flex-wrap items-center gap-2 px-4 py-3">
+        <div className="tv-card sticky -bottom-3 z-10 flex flex-wrap items-center gap-2 px-3 py-1.5 2xl:col-span-2">
           <div className="mr-auto min-w-0 text-[13px]" aria-live="polite">
             {errorGuardar ? (
               <span className="flex items-center gap-1.5 font-medium text-[var(--danger)]">
@@ -246,22 +246,22 @@ function FilaCampo({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--border)] py-3 last:border-b-0">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--border)] py-1.5 last:border-b-0">
       <div className="min-w-[200px] flex-1">
-        <label htmlFor={id} className="flex items-center gap-2 text-[14px] font-medium text-[var(--ink)]">
+        <label htmlFor={id} className="flex items-center gap-2 text-[13px] font-medium text-[var(--ink)]">
           {c.etiqueta}
           {modificado && <span className="h-1.5 w-1.5 rounded-full bg-[var(--primary)]" title="Cambio sin guardar" />}
         </label>
         <p className="text-[12px] leading-4 text-[var(--ink-muted)]">{c.ayuda}</p>
       </div>
-      <div className="flex w-full flex-col sm:w-[236px] gap-1">
+      <div className="flex w-full flex-col sm:w-[236px] gap-0.5">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => sumar(-c.paso)}
             disabled={deshabilitado || numero <= c.min}
             aria-label={`Bajar ${c.etiqueta.toLowerCase()}`}
-            className="tv-btn tv-btn--secondary !h-[34px] !w-[34px] !px-0 disabled:pointer-events-none disabled:opacity-40"
+            className="tv-btn tv-btn--secondary !h-[28px] !w-[28px] !px-0 disabled:pointer-events-none disabled:opacity-40"
           >
             <Minus className="tv-icon" />
           </button>
@@ -290,7 +290,7 @@ function FilaCampo({
             onClick={() => sumar(c.paso)}
             disabled={deshabilitado || numero >= c.max}
             aria-label={`Subir ${c.etiqueta.toLowerCase()}`}
-            className="tv-btn tv-btn--secondary !h-[34px] !w-[34px] !px-0 disabled:pointer-events-none disabled:opacity-40"
+            className="tv-btn tv-btn--secondary !h-[28px] !w-[28px] !px-0 disabled:pointer-events-none disabled:opacity-40"
           >
             <Plus className="tv-icon" />
           </button>
@@ -353,7 +353,7 @@ function Simulador({ guardada, nueva, hayCambios }: { guardada: ConfigPuntaje; n
         {EJEMPLO.map(({ id, etiqueta, pts }) => {
           const resta = pts && nueva && datos.km > 0 ? (datos[id] * nueva[pts] * 100) / datos.km : null;
           return (
-            <label key={id} className="flex min-h-[46px] items-center gap-3 border-b border-[var(--border)] text-[13px] text-[var(--ink-muted)] last:border-b-0">
+            <label key={id} className="flex min-h-[36px] items-center gap-3 border-b border-[var(--border)] text-[13px] text-[var(--ink-muted)] last:border-b-0">
               <span className="flex-1">{etiqueta}</span>
               <span className="tv-input w-[84px]">
                 <input

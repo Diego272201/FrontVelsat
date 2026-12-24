@@ -7,7 +7,7 @@
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { CircleAlert, Loader2, RefreshCw } from 'lucide-react';
-import { COMBUSTIBLE_POR_DEFECTO, NOMBRE_COMBUSTIBLE, diaPeru, obtenerPreciosDelDia } from '../combustibleLima';
+import { COMBUSTIBLE_POR_DEFECTO, NOMBRE_COMBUSTIBLE, obtenerPreciosDelDia } from '../combustibleLima';
 import { ConfigUnidades, Cuenta, LIMITES_CONFIG, aNumero, guardarConfigUnidades, mensajeError, obtenerConfigUnidades, useConsulta, useCuenta } from '../resumenApi';
 
 interface Form {
@@ -39,7 +39,7 @@ export default function ConfigCombustible() {
   const consulta = useConsulta(cuenta && `u|${cuenta.codusuario}`, (s) => obtenerConfigUnidades(cuenta!, s), intento);
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid items-start gap-2.5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <section className="tv-card min-w-0">
         <header className="tv-card__head">
           <div>
@@ -65,7 +65,7 @@ export default function ConfigCombustible() {
         )}
       </section>
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2.5">
       <PrecioLima />
       </div>
     </div>
@@ -117,9 +117,9 @@ function Formulario({ cuenta, inicial }: { cuenta: Cuenta; inicial: ConfigUnidad
 
   return (
     <form onSubmit={guardar} noValidate>
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-[var(--border)] px-4 py-3">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-1 border-b border-[var(--border)] px-3 py-1.5">
         <div className="min-w-[200px] flex-1">
-          <label htmlFor="precio-galon" className="text-[14px] font-medium text-[var(--ink)]">
+          <label htmlFor="precio-galon" className="text-[13px] font-medium text-[var(--ink)]">
             Precio del galón (opcional)
           </label>
           <p className="text-[12px] leading-4 text-[var(--ink-muted)]">Solo si la empresa paga un precio fijo. Vacío: se usa el precio de Lima de cada día</p>
@@ -152,8 +152,8 @@ function Formulario({ cuenta, inicial }: { cuenta: Cuenta; inicial: ConfigUnidad
             <tbody className="divide-y divide-[var(--border)]">
               {form.unidades.map((u, i) => (
                 <tr key={u.placa}>
-                  <td className="tv-num px-4 py-2.5 font-semibold text-[var(--ink)]">{u.placa.toUpperCase()}</td>
-                  <td className="px-2 py-2.5 align-top">
+                  <td className="tv-num px-4 py-1 font-semibold text-[var(--ink)]">{u.placa.toUpperCase()}</td>
+                  <td className="px-2 py-1 align-top">
                     <Numero
                       etiqueta={`Capacidad del tanque de ${u.placa}`}
                       valor={u.tanque}
@@ -163,7 +163,7 @@ function Formulario({ cuenta, inicial }: { cuenta: Cuenta; inicial: ConfigUnidad
                       onChange={(tanque) => cambiarUnidad(i, { tanque })}
                     />
                   </td>
-                  <td className="py-2.5 pl-2 pr-4 align-top">
+                  <td className="py-1 pl-2 pr-4 align-top">
                     <Numero
                       etiqueta={`Meta de rendimiento de ${u.placa}`}
                       valor={u.meta}
@@ -180,7 +180,7 @@ function Formulario({ cuenta, inicial }: { cuenta: Cuenta; inicial: ConfigUnidad
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] px-3 py-1.5">
         <div className="mr-auto min-w-0 text-[13px]" aria-live="polite">
           {error ? (
             <span className="flex items-center gap-1.5 font-medium text-[var(--danger)]">
@@ -254,7 +254,7 @@ function Numero({
 }
 
 /* ------------------------------------------------------------------ */
-/* Precio de hoy en Lima                                               */
+/* Último precio en Lima                                               */
 /* ------------------------------------------------------------------ */
 
 /** "2026-12-21" → "21/12/2026" */
@@ -264,13 +264,12 @@ function PrecioLima() {
   const [intento, setIntento] = useState(0);
   const consulta = useConsulta(`pl|${intento}`, (s) => obtenerPreciosDelDia(undefined, s));
   const d = consulta.data;
-  const hoy = diaPeru();
 
   return (
     <section className="tv-card">
       <header className="tv-card__head">
         <div>
-          <h3 className="tv-card__title">Precio de hoy en Lima</h3>
+          <h3 className="tv-card__title">Último precio en Lima</h3>
           <p className="tv-card__sub">Por galón · Osinergmin, mediana de los grifos</p>
         </div>
       </header>
@@ -309,8 +308,8 @@ function PrecioLima() {
               </div>
             ))}
           </dl>
-          <p className="border-t border-[var(--border)] px-4 py-3 text-[12px] leading-4 text-[var(--ink-subtle)]">
-            {d.fechaPrecio === hoy ? `Precio del ${fechaLarga(d.fechaPrecio)}.` : `Aún no hay precio de hoy: se muestra el del ${fechaLarga(d.fechaPrecio)}.`} Por ahora todas
+          <p className="border-t border-[var(--border)] px-3 py-1.5 text-[12px] leading-4 text-[var(--ink-subtle)]">
+            Precio del {fechaLarga(d.fechaPrecio)}, se actualiza cada día a las 23:00. Por ahora todas
             las unidades usan el diésel. Si escribes un precio manual, se usa ese.
           </p>
         </>

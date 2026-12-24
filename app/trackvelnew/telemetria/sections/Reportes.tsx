@@ -101,8 +101,8 @@ export default function Reportes() {
     : [];
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {REPORTES.map((r) => {
           const activo = sel.id === r.id;
           return (
@@ -112,7 +112,7 @@ export default function Reportes() {
                 setSel(r);
                 setGenerado(false);
               }}
-              className={`flex items-start gap-3 rounded-lg border bg-[var(--bg-surface)] p-3.5 text-left shadow-[var(--shadow-card)] transition-all ${
+              className={`flex items-start gap-2 rounded-lg border bg-[var(--bg-surface)] px-3 py-2 text-left shadow-[var(--shadow-card)] transition-all ${
                 activo ? 'border-[var(--primary)] !bg-[var(--primary-subtle)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]'
               }`}
             >
@@ -127,13 +127,13 @@ export default function Reportes() {
       </div>
 
       <Panel title={`Reporte: ${sel.titulo}`} subtitle="Elige los filtros y genera la vista previa">
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1">
             <span className="text-[12px] font-medium text-[var(--ink-muted)]">Unidad</span>
             <select
               value={unidad}
               onChange={(e) => setUnidad(e.target.value)}
-              className="h-8 w-44 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 text-[13px] outline-none focus:border-[var(--primary)]"
+              className="h-7 w-44 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 text-[13px] outline-none focus:border-[var(--primary)]"
             >
               <option value="todas">Todas las unidades</option>
               {FLOTA_TELEMETRIA.map((u) => (
@@ -145,11 +145,11 @@ export default function Reportes() {
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[12px] font-medium text-[var(--ink-muted)]">Desde</span>
-            <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-8 rounded-md border border-[var(--border)] px-2 text-[13px] outline-none focus:border-[var(--primary)]" />
+            <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-7 rounded-md border border-[var(--border)] px-2 text-[13px] outline-none focus:border-[var(--primary)]" />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[12px] font-medium text-[var(--ink-muted)]">Hasta</span>
-            <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-8 rounded-md border border-[var(--border)] px-2 text-[13px] outline-none focus:border-[var(--primary)]" />
+            <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-7 rounded-md border border-[var(--border)] px-2 text-[13px] outline-none focus:border-[var(--primary)]" />
           </label>
           <button
             onClick={() => setGenerado(true)}
@@ -160,25 +160,25 @@ export default function Reportes() {
           <button
             disabled
             title="Disponible cuando el backend envíe los datos reales de telemetría"
-            className="flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 text-[13px] font-semibold text-[var(--ink-subtle)]"
+            className="flex h-7 cursor-not-allowed items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 text-[13px] font-semibold text-[var(--ink-subtle)]"
           >
             <Download size={14} /> Excel
           </button>
           <button
             disabled
             title="Disponible cuando el backend envíe los datos reales de telemetría"
-            className="flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 text-[13px] font-semibold text-[var(--ink-subtle)]"
+            className="flex h-7 cursor-not-allowed items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 text-[13px] font-semibold text-[var(--ink-subtle)]"
           >
             <Download size={14} /> PDF
           </button>
         </div>
 
-        <div className="mt-4 overflow-auto rounded-md border border-[var(--border)]">
+        <div className="mt-2.5 max-h-[calc(100vh-290px)] min-h-[90px] overflow-auto rounded-md border border-[var(--border)]">
           {!generado ? (
-            <p className="px-4 py-10 text-center text-[13px] text-[var(--ink-subtle)]">Pulsa «Generar» para ver la vista previa del reporte.</p>
+            <p className="px-4 py-8 text-center text-[13px] text-[var(--ink-subtle)]">Pulsa «Generar» para ver la vista previa del reporte.</p>
           ) : (
             <table className="w-full min-w-[560px] text-left text-[13px]">
-              <thead className="bg-[var(--bg-subtle)] text-[12px] text-[var(--ink-muted)]">
+              <thead className="sticky top-0 bg-[var(--bg-subtle)] text-[12px] text-[var(--ink-muted)]">
                 <tr>
                   {sel.columnas.map((c) => (
                     <th key={c} className="px-4 py-2 font-medium">{c}</th>

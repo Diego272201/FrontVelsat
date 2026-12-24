@@ -145,7 +145,8 @@ function valueYAxis(name: string, extra: Record<string, unknown> = {}) {
 }
 
 const zoomToolbox = {
-  right: 10,
+  // A la izquierda del eje derecho, para no tapar sus etiquetas
+  right: 62,
   top: 0,
   itemSize: 14,
   iconStyle: { borderColor: '#5F6E84' },
@@ -169,7 +170,7 @@ const insideZoom = (vista?: Vista) => ({
   moveOnMouseWheel: false,
   preventDefaultMouseMove: false,
 });
-const timeGrid = { left: 52, right: 60, top: 52, bottom: 30 };
+const timeGrid = { left: 52, right: 60, top: 36, bottom: 22 };
 
 function speedMarkLine(limit: number) {
   return {
@@ -274,8 +275,8 @@ export function generalOption(points: GeneralPoint[], range: TimeRange, vista?: 
     grid: timeGrid,
     toolbox: zoomToolbox,
     legend: {
-      top: 2,
-      left: 52,
+      top: 0,
+      left: 92,
       itemWidth: 14,
       itemHeight: 8,
       textStyle: { color: AXIS_TEXT, fontFamily: FONT, fontSize: 11 },
@@ -579,7 +580,7 @@ export function ignitionOption(periods: IgnitionPeriod[], idle: IdleSpan[], rang
   return {
     animation: false,
     textStyle: { fontFamily: FONT },
-    grid: { ...timeGrid, top: 40 },
+    grid: { ...timeGrid, top: 22 },
     toolbox: zoomToolbox,
     tooltip: {
       trigger: 'item',

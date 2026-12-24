@@ -68,7 +68,7 @@ export default function Mantenimiento() {
   };
 
   return (
-    <div className="tv flex flex-col gap-4">
+    <div className="tv flex flex-col gap-2.5">
       <section className="tv-card">
         <div className="tv-stats !border-b-0">
           {(['vencido', 'proximo', 'ok', 'sin_dato'] as const).map((e) => (
@@ -119,8 +119,8 @@ export default function Mantenimiento() {
                     const e = ESTADO[p.estado] ?? ESTADO.sin_dato;
                     return (
                       <tr key={p.id} className="hover:bg-[var(--bg-subtle)]">
-                        <td className="tv-num whitespace-nowrap px-4 py-2.5 font-semibold">{p.placa.toUpperCase()}</td>
-                        <td className="max-w-[260px] px-2 py-2.5">
+                        <td className="tv-num whitespace-nowrap px-4 py-1 font-semibold">{p.placa.toUpperCase()}</td>
+                        <td className="max-w-[260px] px-2 py-1">
                           <p className="truncate" title={p.servicio}>
                             {p.servicio}
                           </p>
@@ -130,10 +130,10 @@ export default function Mantenimiento() {
                             </p>
                           )}
                         </td>
-                        <td className="px-2 py-2.5">
+                        <td className="px-2 py-1">
                           <span className={`tv-badge ${e.badge}`}>{e.texto}</span>
                         </td>
-                        <td className="px-2 py-2.5">
+                        <td className="px-2 py-1">
                           <div className="flex items-center gap-2">
                             <div className="h-1.5 w-24 flex-shrink-0 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                               <div className={`h-full rounded-full ${e.barra}`} style={{ width: `${Math.max(0, Math.min(100, p.avancePct ?? 0))}%` }} />
@@ -142,13 +142,13 @@ export default function Mantenimiento() {
                           </div>
                           <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">{textoRestante(p)}</p>
                         </td>
-                        <td className="tv-num whitespace-nowrap px-2 py-2.5 text-[12px]">
+                        <td className="tv-num whitespace-nowrap px-2 py-1 text-[12px]">
                           {fechaCorta(p.ultimaFecha)}
                           <p className="text-[var(--ink-muted)]">
                             {[p.ultimoKm !== null && `${nf(p.ultimoKm)} km`, p.ultimoHoras !== null && `${nf(p.ultimoHoras)} h`].filter(Boolean).join(' · ')}
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                        <td className="whitespace-nowrap px-4 py-1 text-right">
                           <button type="button" onClick={() => setEdicion({ modo: 'servicio', plan: p })} className="tv-btn tv-btn--secondary tv-btn--sm">
                             <CircleCheck className="tv-icon" /> Servicio hecho
                           </button>
@@ -340,7 +340,7 @@ function FormMantenimiento({
         </>
       }
     >
-      <form id="form-mantenimiento" onSubmit={guardar} noValidate className="flex flex-col gap-4">
+      <form id="form-mantenimiento" onSubmit={guardar} noValidate className="flex flex-col gap-2.5">
         {!servicioHecho && (
           <>
             <Campo label="Unidad" requerido error={ver(errores.placa)}>
@@ -402,7 +402,7 @@ function FormMantenimiento({
         />
         {tocado && errores.tipo && <p className="text-[12px] font-medium text-[var(--danger)]">{errores.tipo}</p>}
 
-        <div className="grid gap-4 sm:grid-cols-[170px_1fr]">
+        <div className="grid gap-2.5 sm:grid-cols-[170px_1fr]">
           <Campo label="Fecha del último servicio">
             <input type="date" value={form.ultimaFecha} max={hoyPeru()} onChange={(e) => cambiar({ ultimaFecha: e.target.value })} className={inputCls(false)} />
           </Campo>

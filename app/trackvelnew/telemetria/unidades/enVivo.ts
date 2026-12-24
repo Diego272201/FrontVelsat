@@ -11,7 +11,7 @@ const CADA_MS = 8000;
 /** Detenida, la unidad reporta cada 1–2 min: pasado este tiempo se considera sin señal */
 const SIN_SENAL_MS = 15 * 60000;
 /** Igual que el backend: en movimiento desde 2 km/h; un hueco de más de 10 min no cuenta como ralentí */
-const VEL_MOVIMIENTO = 2;
+export const VEL_MOVIMIENTO = 2;
 const HUECO_MAX_MS = 10 * 60000;
 
 export interface UnidadEnVivo {

@@ -52,8 +52,9 @@ interface FollowUnitCameraProps {
   pinned?: boolean;
   onTogglePin?: () => void;
   /**
-   * Incrustado: se dibuja como una tarjeta pequeña dentro de otro contenedor (el panel
-   * de telemetría) en vez de flotar en la esquina. Sin fijar ni cerrar: vive con el panel.
+   * Incrustado: miniatura que llena el hueco que le da el panel de telemetría, en vez de flotar
+   * en la esquina. Al hacer clic se amplía justo encima del panel (el ancestro posicionado).
+   * Sin fijar ni cerrar: vive con el panel.
    */
   embedded?: boolean;
 }
@@ -249,9 +250,10 @@ export default function FollowUnitCamera({
       )}
 
       {!currentUrl && !incomingUrl && (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-4 text-center text-xs text-neutral-400">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-center text-xs text-neutral-400">
           <Camera className="h-6 w-6 text-neutral-500" />
-          <span>Cargando vista de calle...</span>
+          {/* En la miniatura no cabe el texto: basta el ícono */}
+          {(!embedded || isExpanded) && <span>Cargando vista de calle...</span>}
         </div>
       )}
     </>
@@ -261,19 +263,35 @@ export default function FollowUnitCamera({
     return (
       <section
         aria-label="Cámara fija de unidad"
-        className={`relative flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-neutral-900 transition-[width] duration-200 ${
-          isExpanded ? 'min-h-[210px] w-[340px]' : 'min-h-[100px] w-[170px]'
+        className={`isolate overflow-hidden rounded-[6px] border border-[var(--border)] bg-neutral-900 ${
+          isExpanded
+            ? 'absolute bottom-[min(calc(100%+8px),calc(100vh-324px))] right-0 z-10 h-[260px] w-[420px] max-w-full shadow-[0_8px_24px_rgba(15,27,45,0.16)]'
+            : 'relative w-full'
         }`}
       >
         {visor}
-        <button
-          type="button"
-          onClick={() => setIsExpanded((prev) => !prev)}
-          title={isExpanded ? 'Tamaño normal' : 'Agrandar visor'}
-          className="absolute right-1 top-1 z-10 flex h-5 w-5 items-center justify-center rounded bg-black/50 text-white transition-colors hover:bg-black/75"
-        >
-          {isExpanded ? <Minimize size={12} /> : <Maximize size={12} />}
-        </button>
+        <span className="pointer-events-none absolute bottom-1 left-1 z-10 rounded-[4px] bg-[rgba(15,27,45,.72)] px-1 text-[10px] leading-[15px] text-white">
+          Vista de calle
+        </span>
+        {isExpanded ? (
+          <button
+            type="button"
+            onClick={() => setIsExpanded(false)}
+            title="Tamaño normal"
+            aria-label="Tamaño normal"
+            className="absolute right-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-[6px] bg-[rgba(15,27,45,.72)] text-white hover:bg-[rgba(15,27,45,.9)]"
+          >
+            <Minimize size={14} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setIsExpanded(true)}
+            title="Ampliar vista de calle"
+            aria-label="Ampliar vista de calle"
+            className="absolute inset-0 z-10 h-full w-full cursor-zoom-in"
+          />
+        )}
       </section>
     );
   }

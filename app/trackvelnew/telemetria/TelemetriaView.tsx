@@ -215,12 +215,12 @@ export default function TelemetriaView() {
         </aside>
 
         {/* Contenido */}
-        <main id="telemetria-main" className="tv min-w-0 flex-1 overflow-y-auto p-3 md:p-6">
-          {/* Unidades en vivo trae su propio título, con el botón "Ver en mapa" */}
-          {seccion !== 'unidades' && (
-            <div className="mb-4">
+        <main id="telemetria-main" className="tv tv-denso min-w-0 flex-1 overflow-y-auto p-3">
+          {/* Resumen y Unidades en vivo traen su propio título, con sus botones en la misma línea */}
+          {seccion !== 'unidades' && seccion !== 'resumen' && (
+            <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
               <h2 className="tv-page-title">{actual.label}</h2>
-              <p className="tv-card__sub mt-0.5">{actual.desc}</p>
+              <p className="tv-card__sub">{actual.desc}</p>
             </div>
           )}
           {seccion === 'resumen' && <Resumen goTo={goTo} />}

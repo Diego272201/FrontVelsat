@@ -95,7 +95,7 @@ export function ChartCard({
   empty,
   emptyText,
   errorText,
-  placeholderHeight = 300,
+  placeholderHeight = 200,
   stats,
   legend,
   children,
@@ -110,20 +110,20 @@ export function ChartCard({
         </div>
 
         {status === 'ready' && stats && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-4">
             {stats.map(([label, value, tone]) => (
-              <div key={label} className="flex flex-col">
+              <div key={label} className="flex items-baseline gap-1.5">
                 <span className="text-[12px] leading-4 text-[var(--ink-muted)]">{label}</span>
-                <span className={`tv-num text-[14px] font-semibold leading-5 text-[var(--ink)] ${tone ?? ''}`}>{value}</span>
+                <span className={`tv-num text-[13px] font-semibold leading-5 text-[var(--ink)] ${tone ?? ''}`}>{value}</span>
               </div>
             ))}
           </div>
         )}
       </div>
 
-      {legend && status === 'ready' && !empty && <div className="px-4 pt-2">{legend}</div>}
+      {legend && status === 'ready' && !empty && <div className="px-3 pt-1.5">{legend}</div>}
 
-      <div className="relative px-2 pb-2 pt-1">
+      <div className="relative px-2 pb-1">
         {status === 'loading' && (
           <div className="flex items-center justify-center gap-2 text-[13px] text-[var(--ink-muted)]" style={alto}>
             <Loader2 size={18} className="animate-spin text-[var(--primary)]" />
@@ -149,7 +149,7 @@ export function ChartCard({
 
 export function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex h-[34px] items-stretch overflow-hidden rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] focus-within:border-[var(--primary)]">
+    <div className="flex h-[28px] items-stretch overflow-hidden rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] focus-within:border-[var(--primary)]">
       <span className="flex items-center border-r border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 text-[12px] font-medium text-[var(--ink-muted)]">{label}</span>
       {children}
     </div>

@@ -308,9 +308,9 @@ export default function GraficosContent() {
   }, [kms.data, query]);
 
   return (
-    <div className="flex flex-col gap-4" style={{ fontFamily: FONT }}>
+    <div className="flex flex-col gap-2.5" style={{ fontFamily: FONT }}>
       <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
           <FilterField label="Unidad">
             <div className="relative flex items-center">
               <select
@@ -406,7 +406,7 @@ export default function GraficosContent() {
 
       <div>
         {!range ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-16 text-center text-[var(--ink-muted)] shadow-[var(--shadow-card)]">
+          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-8 text-center text-[var(--ink-muted)] shadow-[var(--shadow-card)]">
             <BarChart3 size={40} className="text-[var(--ink-subtle)]" />
             {unitsStatus === 'ready' && !units.length ? (
               <p className="text-[15px] font-semibold text-[var(--ink-muted)]">No hay unidades con telemetría en esta cuenta</p>
@@ -422,8 +422,8 @@ export default function GraficosContent() {
             )}
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2 pb-1 pt-2 shadow-[var(--shadow-card)]">
+          <div className="flex flex-col gap-2.5">
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2 pb-0.5 pt-1 shadow-[var(--shadow-card)]">
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2 px-3">
                 <span className="text-[12px] font-medium text-[var(--ink-muted)]">
                   Rango visible · mueve o ajusta la ventana para recorrer todos los gráficos
@@ -453,121 +453,124 @@ export default function GraficosContent() {
               )}
             </div>
 
-            <ChartCard
-              title="Velocidad"
-              icon={<Gauge size={16} />}
-              status={speed.status}
-              empty={!speed.data.length}
-              stats={
-                speedStats && [
-                  ['Máxima', `${Math.round(speedStats.max)} km/h`, speedStats.max > limit ? 'text-[var(--danger)]' : ''],
-                  ['Promedio en marcha', `${speedStats.avg.toFixed(1)} km/h`],
-                  [`Sobre ${limit} km/h`, `${speedStats.over} registros`, speedStats.over ? 'text-[var(--danger)]' : ''],
-                  ['Registros', speedStats.total.toLocaleString('en-US')],
-                ]
-              }
-            >
-              <EChart option={speedChart!} height={300} group={TIME_GROUP} brushZoom />
-            </ChartCard>
+            {/* Los cuatro comparten el eje de tiempo: de a dos se comparan sin bajar */}
+            <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
+              <ChartCard
+                title="Velocidad"
+                icon={<Gauge size={16} />}
+                status={speed.status}
+                empty={!speed.data.length}
+                stats={
+                  speedStats && [
+                    ['Máxima', `${Math.round(speedStats.max)} km/h`, speedStats.max > limit ? 'text-[var(--danger)]' : ''],
+                    ['Promedio en marcha', `${speedStats.avg.toFixed(1)} km/h`],
+                    [`Sobre ${limit} km/h`, `${speedStats.over} registros`, speedStats.over ? 'text-[var(--danger)]' : ''],
+                    ['Registros', speedStats.total.toLocaleString('en-US')],
+                  ]
+                }
+              >
+                <EChart option={speedChart!} height={194} group={TIME_GROUP} brushZoom />
+              </ChartCard>
 
-            <ChartCard
-              title="Reporte general"
-              subtitle="Velocidad y odómetro"
-              icon={<FileText size={16} />}
-              status={general.status}
-              empty={!general.data.length}
-              stats={
-                generalStats && [
-                  ['Km en el periodo', `${formatKm(generalStats.km)} km`],
-                  ['En movimiento', generalStats.moving.toLocaleString('en-US')],
-                  ['Detenido', generalStats.stopped.toLocaleString('en-US')],
-                  ['Registros', generalStats.total.toLocaleString('en-US')],
-                ]
-              }
-            >
-              <EChart option={generalChart!} height={300} group={TIME_GROUP} brushZoom />
-            </ChartCard>
+              <ChartCard
+                title="Reporte general"
+                subtitle="Velocidad y odómetro"
+                icon={<FileText size={16} />}
+                status={general.status}
+                empty={!general.data.length}
+                stats={
+                  generalStats && [
+                    ['Km en el periodo', `${formatKm(generalStats.km)} km`],
+                    ['En movimiento', generalStats.moving.toLocaleString('en-US')],
+                    ['Detenido', generalStats.stopped.toLocaleString('en-US')],
+                    ['Registros', generalStats.total.toLocaleString('en-US')],
+                  ]
+                }
+              >
+                <EChart option={generalChart!} height={194} group={TIME_GROUP} brushZoom />
+              </ChartCard>
 
-            <ChartCard
-              title="Detalle de recorrido"
-              subtitle="Velocidad por tramo y distancia acumulada"
-              icon={<MapPin size={16} />}
-              status={route.status}
-              empty={!route.data.length}
-              stats={
-                routeStats && [
-                  ['Distancia recorrida', `${formatKm(routeStats.distance)} km`],
-                  ['Velocidad máxima', `${Math.round(routeStats.max)} km/h`],
-                  ['Puntos GPS', routeStats.total.toLocaleString('en-US')],
-                ]
-              }
-              legend={
-                <div className="flex flex-wrap items-center gap-3">
-                  {SPEED_BANDS.map((b) => (
-                    <span key={b.label} className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
-                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: b.color }} />
-                      {b.label}
+              <ChartCard
+                title="Detalle de recorrido"
+                subtitle="Velocidad y distancia"
+                icon={<MapPin size={16} />}
+                status={route.status}
+                empty={!route.data.length}
+                stats={
+                  routeStats && [
+                    ['Distancia recorrida', `${formatKm(routeStats.distance)} km`],
+                    ['Velocidad máxima', `${Math.round(routeStats.max)} km/h`],
+                    ['Puntos GPS', routeStats.total.toLocaleString('en-US')],
+                  ]
+                }
+                legend={
+                  <div className="flex flex-wrap items-center gap-3">
+                    {SPEED_BANDS.map((b) => (
+                      <span key={b.label} className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
+                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: b.color }} />
+                        {b.label}
+                      </span>
+                    ))}
+                    <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
+                      <span className="w-3 border-t-2 border-dashed border-[var(--ink-muted)]" />
+                      Distancia (km, eje derecho)
                     </span>
-                  ))}
-                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
-                    <span className="w-3 border-t-2 border-dashed border-[var(--ink-muted)]" />
-                    Distancia (km, eje derecho)
-                  </span>
-                </div>
-              }
-            >
-              <EChart option={routeChart!} height={300} group={TIME_GROUP} brushZoom />
-            </ChartCard>
+                  </div>
+                }
+              >
+                <EChart option={routeChart!} height={194} group={TIME_GROUP} brushZoom />
+              </ChartCard>
 
-            <ChartCard
-              title="Combustible"
-              subtitle="Nivel del tanque y litros consumidos (CAN)"
-              icon={<Fuel size={16} />}
-              status={fuel.status}
-              empty={!fuel.data.points.length}
-              emptyText="Esta unidad no reporta datos de combustible en este rango"
-              stats={
-                fuelStats && [
-                  ['Consumido', `${formatKm(fuelStats.litros)} L · ${toGallons(fuelStats.litros).toFixed(1)} gal`, 'text-[var(--ink)]'],
-                  ['Rendimiento', fuelStats.kmPerGal !== null ? `${fuelStats.kmPerGal.toFixed(2)} km/gal` : '—'],
-                  [
-                    'Nivel inicio → fin',
-                    fuelStats.inicio !== null && fuelStats.fin !== null ? `${Math.round(fuelStats.inicio)}% → ${Math.round(fuelStats.fin)}%` : '—',
-                    fuelStats.fin !== null && fuelStats.fin < FUEL_RESERVE_PCT ? 'text-[var(--danger)]' : '',
-                  ],
-                  ['Recargas', String(fuelStats.recargas), fuelStats.recargas ? 'text-[var(--success)]' : ''],
-                  ...(fuelStats.caidas
-                    ? [['Caídas bruscas', String(fuelStats.caidas), 'text-[var(--danger)]'] as const]
-                    : []),
-                ]
-              }
-              legend={
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
-                    <span className="h-2 w-3 rounded-sm" style={{ backgroundColor: FUEL_LEVEL_COLOR, opacity: 0.7 }} />
-                    Nivel del tanque (%)
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
-                    <span className="w-3 border-t-2" style={{ borderColor: FUEL_CONSUMED_COLOR }} />
-                    Litros consumidos (eje derecho)
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FUEL_REFILL_COLOR }} />
-                    Recarga
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FUEL_DROP_COLOR }} />
-                    Caída brusca detenido
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
-                    <span className="h-2 w-3 rounded-sm bg-[var(--danger-subtle)]" />
-                    Reserva (&lt; {FUEL_RESERVE_PCT}%)
-                  </span>
-                </div>
-              }
-            >
-              <EChart option={fuelChart!} height={300} group={TIME_GROUP} brushZoom />
-            </ChartCard>
+              <ChartCard
+                title="Combustible"
+                subtitle="Nivel y consumo"
+                icon={<Fuel size={16} />}
+                status={fuel.status}
+                empty={!fuel.data.points.length}
+                emptyText="Esta unidad no reporta datos de combustible en este rango"
+                stats={
+                  fuelStats && [
+                    ['Consumido', `${formatKm(fuelStats.litros)} L · ${toGallons(fuelStats.litros).toFixed(1)} gal`, 'text-[var(--ink)]'],
+                    ['Rendimiento', fuelStats.kmPerGal !== null ? `${fuelStats.kmPerGal.toFixed(2)} km/gal` : '—'],
+                    [
+                      'Nivel inicio → fin',
+                      fuelStats.inicio !== null && fuelStats.fin !== null ? `${Math.round(fuelStats.inicio)}% → ${Math.round(fuelStats.fin)}%` : '—',
+                      fuelStats.fin !== null && fuelStats.fin < FUEL_RESERVE_PCT ? 'text-[var(--danger)]' : '',
+                    ],
+                    ['Recargas', String(fuelStats.recargas), fuelStats.recargas ? 'text-[var(--success)]' : ''],
+                    ...(fuelStats.caidas
+                      ? [['Caídas bruscas', String(fuelStats.caidas), 'text-[var(--danger)]'] as const]
+                      : []),
+                  ]
+                }
+                legend={
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
+                      <span className="h-2 w-3 rounded-sm" style={{ backgroundColor: FUEL_LEVEL_COLOR, opacity: 0.7 }} />
+                      Nivel del tanque (%)
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
+                      <span className="w-3 border-t-2" style={{ borderColor: FUEL_CONSUMED_COLOR }} />
+                      Litros consumidos (eje derecho)
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FUEL_REFILL_COLOR }} />
+                      Recarga
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: FUEL_DROP_COLOR }} />
+                      Caída brusca detenido
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
+                      <span className="h-2 w-3 rounded-sm bg-[var(--danger-subtle)]" />
+                      Reserva (&lt; {FUEL_RESERVE_PCT}%)
+                    </span>
+                  </div>
+                }
+              >
+                <EChart option={fuelChart!} height={194} group={TIME_GROUP} brushZoom />
+              </ChartCard>
+            </div>
 
             <ChartCard
               title="Ignición"
@@ -577,7 +580,7 @@ export default function GraficosContent() {
               empty={!ignition.data.periods.length}
               emptyText={ignition.data.message ?? 'Sin registros de ignición en este rango'}
               errorText={ignitionError || undefined}
-              placeholderHeight={170}
+              placeholderHeight={130}
               stats={
                 ignitionStats && [
                   ['Encendido', formatSeconds(ignitionStats.onSec), 'text-[var(--success)]'],
@@ -608,13 +611,13 @@ export default function GraficosContent() {
                 </div>
               }
             >
-              <EChart option={ignitionChart!} height={150} group={TIME_GROUP} brushZoom />
+              <EChart option={ignitionChart!} height={92} group={TIME_GROUP} brushZoom />
             </ChartCard>
 
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
               <ChartCard
                 title="Paradas"
-                subtitle="Cada barra es una parada: su ancho es lo que duró"
+                subtitle="El ancho es lo que duró"
                 icon={<OctagonPause size={16} />}
                 status={stops.status}
                 empty={!stops.data.length}
@@ -642,12 +645,12 @@ export default function GraficosContent() {
                   </div>
                 }
               >
-                <EChart option={stopsChart!} height={300} group={TIME_GROUP} brushZoom />
+                <EChart option={stopsChart!} height={194} group={TIME_GROUP} brushZoom />
               </ChartCard>
 
               <ChartCard
                 title="Kilometraje"
-                subtitle="Km recorridos en el periodo por las unidades con telemetría"
+                subtitle="Km del periodo por unidad"
                 icon={<Activity size={16} />}
                 status={kms.status}
                 empty={!kms.data.length}
@@ -663,7 +666,7 @@ export default function GraficosContent() {
                   ]
                 }
               >
-                <EChart option={kmChart!} height={300} />
+                <EChart option={kmChart!} height={194} />
               </ChartCard>
             </div>
 

@@ -41,11 +41,11 @@ const RECARGAR_TRAS_MS = 2 * 60000;
 
 /** Los tres gráficos de 24 h comparten eje X y ancho de eje Y (px) */
 const GRAFICOS = {
-  alto: 424,
+  alto: 392,
   izquierda: 48,
-  combustible: { titulo: 0, top: 26, alto: 80 },
-  velocidad: { titulo: 126, top: 152, alto: 100 },
-  rpm: { titulo: 272, top: 298, alto: 100 },
+  combustible: { titulo: 0, top: 22, alto: 82 },
+  velocidad: { titulo: 118, top: 140, alto: 98 },
+  rpm: { titulo: 252, top: 274, alto: 94 },
 };
 
 type Filtro = 'todas' | 'ruta' | 'alertas';
@@ -126,11 +126,11 @@ export default function Unidades({ unidadInicial }: { unidadInicial?: string }) 
   const unidad = unidades.find((u) => u.placa === sel) ?? unidades[0];
 
   return (
-    <div className="tv flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+    <div className="tv flex flex-col gap-2.5">
+      <div className="-mb-0.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-3">
           <h2 className="tv-page-title">Unidades en vivo</h2>
-          <p className="tv-card__sub mt-0.5">Datos CAN en tiempo real por unidad</p>
+          <p className="tv-card__sub">Datos CAN en tiempo real por unidad</p>
         </div>
         {unidad && (
           <a
@@ -146,7 +146,7 @@ export default function Unidades({ unidadInicial }: { unidadInicial?: string }) 
       </div>
 
       {!unidad ? (
-        <section className="tv-card flex flex-col items-center gap-2 px-4 py-16 text-center text-[13px] text-[var(--ink-muted)]">
+        <section className="tv-card flex flex-col items-center gap-2 px-4 py-8 text-center text-[13px] text-[var(--ink-muted)]">
           {error ? (
             <>
               <WifiOff size={28} strokeWidth={1.5} /> No se pudo conectar con el servidor. Reintentando…
@@ -162,9 +162,9 @@ export default function Unidades({ unidadInicial }: { unidadInicial?: string }) 
           )}
         </section>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-2.5 lg:grid-cols-[240px_minmax(0,1fr)]">
           <section className="tv-card flex min-w-0 flex-col">
-            <div className="flex flex-col gap-2.5 border-b border-[var(--border)] p-3">
+            <div className="flex flex-col gap-2.5 border-b border-[var(--border)] p-2">
               <label className="tv-input">
                 <Search className="tv-icon" />
                 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar placa o conductor" />
@@ -188,7 +188,7 @@ export default function Unidades({ unidadInicial }: { unidadInicial?: string }) 
                 ))}
               </div>
             </div>
-            <div role="listbox" aria-label="Unidades" className="flex max-h-[320px] flex-col gap-0.5 overflow-y-auto p-2 lg:max-h-[calc(100vh-290px)]">
+            <div role="listbox" aria-label="Unidades" className="flex max-h-[320px] flex-col gap-0.5 overflow-y-auto p-1.5 lg:max-h-[calc(100vh-190px)]">
               {lista.map((u) => (
                 <button key={u.id} role="option" aria-selected={unidad.id === u.id} onClick={() => setSel(u.placa)} className="tv-unit flex-shrink-0">
                   <span className="tv-unit__plate">{u.placa}</span>
@@ -429,15 +429,15 @@ function DetalleUnidad({
   const dato24h = (v: number | null | undefined, dec: number) => (!listo || v === null || v === undefined ? null : fmt(v, dec));
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <section className="tv-card flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
-        <div className="min-w-0 flex-1">
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <section className="tv-card flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-1.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="tv-plate">{u.placa}</span>
             <BadgeEstado estado={estadoDe(u, ahora)} />
             {!conLlave && <span className="tv-badge tv-badge--info tv-badge--plain">{conductor}</span>}
           </div>
-          <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-[var(--ink-muted)]">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-[var(--ink-muted)]">
             {conLlave && (
               <span className="flex items-center gap-1.5">
                 {conductor.startsWith('Llave ') ? <KeyRound className="tv-icon" /> : <User className="tv-icon" />} {conductor}
@@ -448,7 +448,7 @@ function DetalleUnidad({
             </span>
           </div>
         </div>
-        <div className="text-right text-[12px] leading-4 text-[var(--ink-subtle)]">
+        <div className="flex items-baseline gap-2 text-[12px] leading-4 text-[var(--ink-subtle)]">
           {sinConexion ? (
             <span className="flex items-center gap-1 text-[var(--warning)]">
               <WifiOff className="tv-icon" /> Sin conexión, reintentando
@@ -456,36 +456,36 @@ function DetalleUnidad({
           ) : (
             'Último dato'
           )}
-          <div className="tv-num text-[14px] leading-5 text-[var(--ink)]">{haceTexto(u.t, ahora)}</div>
+          <div className="tv-num text-[13px] leading-5 text-[var(--ink)]">{haceTexto(u.t, ahora)}</div>
         </div>
       </section>
 
-      <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${t.tempMotor !== undefined ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
-        <KpiGauge
-          label="Combustible"
-          hint={t.combustibleL !== undefined ? `${fmt(t.combustibleL)} L en el tanque` : 'Nivel del tanque'}
-          value={t.combustiblePct}
-          max={100}
-          unit="%"
-          tono="is-fuel"
-        />
-        <KpiGauge
-          label="RPM del motor"
-          hint={`Máx. configurado ${fmt(rpmMax)}`}
-          value={t.rpm}
-          max={Math.max(3000, Math.ceil((rpmMax * 1.2) / 500) * 500)}
-          alerta={rpmMax}
-          unit="rpm"
-          tono={(t.rpm ?? 0) > rpmMax ? 'is-crit' : ''}
-        />
-        <KpiGauge label="Velocidad" hint={t.velocidadCan !== undefined ? 'Del vehículo (CAN)' : 'Del GPS'} value={u.velocidad} max={120} unit="km/h" />
-        {/* Solo si el equipo la envía (io115) */}
-        {t.tempMotor !== undefined && (
-          <KpiGauge label="Temp. del motor" hint="Alerta desde 98 °C" value={t.tempMotor} min={40} max={120} alerta={98} unit="°C" tono={TONO_TEMP[nTemp] ?? ''} />
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-2.5 min-[1400px]:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-2.5">
+          <div className={`grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${t.tempMotor !== undefined ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
+            <KpiGauge
+              label="Combustible"
+              hint={t.combustibleL !== undefined ? `${fmt(t.combustibleL)} L en el tanque` : 'Nivel del tanque'}
+              value={t.combustiblePct}
+              max={100}
+              unit="%"
+              tono="is-fuel"
+            />
+            <KpiGauge
+              label="RPM del motor"
+              hint={`Máx. ${fmt(rpmMax)}`}
+              value={t.rpm}
+              max={Math.max(3000, Math.ceil((rpmMax * 1.2) / 500) * 500)}
+              alerta={rpmMax}
+              unit="rpm"
+              tono={(t.rpm ?? 0) > rpmMax ? 'is-crit' : ''}
+            />
+            <KpiGauge label="Velocidad" hint={t.velocidadCan !== undefined ? 'Del vehículo (CAN)' : 'Del GPS'} value={u.velocidad} max={120} unit="km/h" />
+            {/* Solo si el equipo la envía (io115) */}
+            {t.tempMotor !== undefined && (
+              <KpiGauge label="Temp. del motor" hint="Alerta desde 98 °C" value={t.tempMotor} min={40} max={120} alerta={98} unit="°C" tono={TONO_TEMP[nTemp] ?? ''} />
+            )}
+          </div>
         <section className="tv-card min-w-0">
           <header className="tv-card__head">
             <div>
@@ -527,7 +527,8 @@ function DetalleUnidad({
             </div>
           </div>
         </section>
-        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 min-[1400px]:grid-cols-1">
+        </div>
+        <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2 min-[1400px]:grid-cols-1">
           <TarjetaDatos titulo="Datos del vehículo" datos={vehiculo} />
           <TarjetaDatos titulo="Equipo GPS" datos={equipo} />
         </div>

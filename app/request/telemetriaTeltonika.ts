@@ -310,9 +310,12 @@ export function nivelVoltaje(v?: number, sistema?: 12 | 24, enMarcha?: boolean):
   return { nivel: 'ok', texto: enMarcha ? 'Cargando' : 'Normal' };
 }
 
+/** °C desde los que la temperatura del motor es crítica */
+export const TEMP_CRITICA = 105;
+
 export function nivelTemp(t?: number): Nivel {
   if (t === undefined) return 'neutro';
-  if (t >= 105) return 'critico';
+  if (t >= TEMP_CRITICA) return 'critico';
   if (t >= 98) return 'alerta';
   return 'ok';
 }

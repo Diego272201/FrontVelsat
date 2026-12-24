@@ -152,10 +152,10 @@ export default function Eventos() {
   }, [eventosFiltrados]);
 
   return (
-    <div className="flex flex-col gap-4" style={{ fontFamily: FONT }}>
+    <div className="flex flex-col gap-2.5" style={{ fontFamily: FONT }}>
       {/* Filtros */}
       <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
           <FilterField label="Unidad">
             <div className="relative flex items-center">
               <select
@@ -237,7 +237,7 @@ export default function Eventos() {
       </section>
 
       {!range ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-16 text-center text-[var(--ink-muted)] shadow-[var(--shadow-card)]">
+        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-8 text-center text-[var(--ink-muted)] shadow-[var(--shadow-card)]">
           <Gauge size={40} className="text-[var(--ink-subtle)]" />
           {unitsStatus === 'ready' && !units.length ? (
             <p className="text-[15px] font-semibold text-[var(--ink-muted)]">No hay unidades con telemetría en esta cuenta</p>
@@ -265,7 +265,7 @@ export default function Eventos() {
         <>
           {/* Detalle */}
           <section className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
+            <div className="tv-card__head flex-wrap">
               <div>
                 <h3 className="tv-card__title">Detalle de eventos</h3>
                 <p className="tv-card__sub">
@@ -294,7 +294,7 @@ export default function Eventos() {
                 <AlertCircle size={14} /> {errorPos}
               </div>
             )}
-            <div className="max-h-[calc(100vh-312px)] min-h-[240px] overflow-auto">
+            <div className="max-h-[calc(100vh-204px)] min-h-[240px] overflow-auto">
               <table className="w-full min-w-[980px] text-left text-[13px]">
                 <thead className="sticky top-0 z-[1] bg-[var(--bg-subtle)] text-[12px] text-[var(--ink-muted)]">
                   <tr>

@@ -10,7 +10,7 @@ export function Panel({
   right,
   children,
   className = '',
-  bodyClassName = 'p-4',
+  bodyClassName = 'tv-card__body',
 }: {
   title?: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -56,12 +56,12 @@ export function KpiCard({
 }) {
   const good = trend === undefined ? null : trendGoodWhenUp ? trend >= 0 : trend <= 0;
   return (
-    <div className="tv-card flex min-w-0 flex-col px-4 py-3">
+    <div className="tv-card flex min-w-0 flex-col px-3 py-2">
       <div className="flex items-center justify-between gap-2 text-[12px] leading-4 text-[var(--ink-muted)]">
         <span className="truncate">{label}</span>
         <Icon className="tv-icon text-[var(--ink-subtle)]" />
       </div>
-      <p className="tv-num mt-1 text-[24px] font-semibold leading-8 text-[var(--ink)]">
+      <p className="tv-num text-[20px] font-semibold leading-7 text-[var(--ink)]">
         {value}
         {unit && <small className="ml-1 text-[12px] font-normal text-[var(--ink-subtle)]">{unit}</small>}
       </p>
